@@ -1,0 +1,41 @@
+[
+  {
+    "id": "start_wei",
+    "run_id": "east_wind",
+    "name": "魏国开局",
+    "faction": "魏",
+    "leader": "cao_cao",
+    "desc": "以曹操为核心，前期稳扎稳打，后期补足攻城手段。",
+    "cards": [
+      "cao_cao", "cao_cao", "xia_hou_dun", "xia_hou_dun", "qingqi", "qingqi",
+      "xu_huang", "xu_huang", "xu_chu", "xu_chu", "si_ma_yi", "si_ma_yi",
+      "guo_jia", "guo_jia", "xun_yu", "xun_yu", "zhoubing", "zhoubing"
+    ]
+  },
+  {
+    "id": "start_shu",
+    "run_id": "east_wind",
+    "name": "蜀国开局",
+    "faction": "蜀",
+    "leader": "liu_bei",
+    "desc": "以刘备为核心，依靠锦囊与装备逐步滚雪球。",
+    "cards": [
+      "liu_bei", "liu_bei", "zhang_fei", "zhang_fei", "zhao_yun", "zhao_yun",
+      "ma_chao", "ma_chao", "huang_zhong", "huang_zhong", "pang_tong", "pang_tong",
+      "fa_zheng", "fa_zheng", "wei_yan", "wei_yan", "kong_cheng_ji", "kong_cheng_ji"
+    ]
+  },
+  {
+    "id": "start_wu",
+    "run_id": "east_wind",
+    "name": "吴国开局",
+    "faction": "吴",
+    "leader": "zhou_yu",
+    "desc": "以周瑜为核心，依靠火攻与抽牌打节奏。",
+    "cards": [
+      "zhou_yu", "zhou_yu", "lu_meng", "lu_meng", "gan_ning", "gan_ning",
+      "tai_shi_ci", "tai_shi_ci", "lu_su", "lu_su", "sun_shang_xiang", "sun_shang_xiang",
+      "huo_gong", "huo_gong", "jie_dong_feng", "jie_dong_feng", "kong_cheng_ji", "kong_cheng_ji"
+    ]
+  }
+]

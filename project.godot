@@ -10,9 +10,10 @@ config_version=5
 
 [application]
 
-config/name="KingdomsAge"
+config/name="KingdomsAge - 三国卡牌"
 config/features=PackedStringArray("4.6", "GL Compatibility")
-config/icon="res://icon.svg"
+config/icon="res://assets/ui/icon.svg"
+run/main_scene="res://scenes/game/ThreeKingdomsCards.tscn"
 
 [physics]
 

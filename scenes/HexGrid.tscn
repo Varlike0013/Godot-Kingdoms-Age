@@ -1,6 +1,0 @@
-[gd_scene format=3 uid="uid://bhj5xm17ve5vm"]
-
-[ext_resource type="Script" uid="uid://c1fpknhxx34af" path="res://scripts/HexGrid.gd" id="1_cg3qx"]
-
-[node name="HexGrid" type="Node2D" unique_id=360911637]
-script = ExtResource("1_cg3qx")

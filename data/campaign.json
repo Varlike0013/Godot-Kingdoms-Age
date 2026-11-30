@@ -1,0 +1,156 @@
+[
+  {
+    "id": "guandu",
+    "type": "single",
+    "name": "官渡之战",
+    "desc": "以少胜多，击破袁绍的河北大军。单关卡：双方卡组由开发者指定。",
+    "player_name": "曹操",
+    "enemy_name": "袁绍",
+    "player_faction": "魏",
+    "enemy_faction": "群雄",
+    "player_leader": "cao_cao",
+    "enemy_leader": "yuan_shao",
+    "player_hp": 20,
+    "enemy_hp": 22,
+    "difficulty": "easy",
+    "seed": 1001,
+    "player_deck": [
+      "cao_cao", "cao_cao", "xia_hou_dun", "xia_hou_dun", "qingqi", "qingqi",
+      "xu_huang", "xu_huang", "xu_chu", "xu_chu", "si_ma_yi", "si_ma_yi",
+      "guo_jia", "guo_jia", "xun_yu", "xun_yu", "zhoubing", "zhoubing",
+      "luo_shi", "luo_shi", "mu_bing", "mu_bing", "jian_yi", "jian_yi"
+    ],
+    "enemy_deck": [
+      "yuan_shao", "yuan_shao", "yan_liang", "yan_liang", "lv_bu", "lv_bu",
+      "zhoubing", "zhoubing", "qingqi", "qingqi", "xia_hou_dun", "xia_hou_dun",
+      "si_ma_yi", "si_ma_yi", "jian_yi", "jian_yi", "mu_bing", "mu_bing",
+      "luo_shi", "luo_shi", "xu_huang", "xu_huang", "jia_xu", "jia_xu"
+    ]
+  },
+  {
+    "id": "chibi",
+    "type": "single",
+    "name": "赤壁之战",
+    "desc": "联吴抗曹，用火攻扭转天下。单关卡：双方卡组由开发者指定。",
+    "player_name": "周瑜",
+    "enemy_name": "曹操",
+    "player_faction": "吴",
+    "enemy_faction": "魏",
+    "player_leader": "zhou_yu",
+    "enemy_leader": "cao_cao",
+    "player_hp": 22,
+    "enemy_hp": 25,
+    "difficulty": "normal",
+    "seed": 1002,
+    "player_deck": [
+      "zhou_yu", "zhou_yu", "kong_cheng_ji", "kong_cheng_ji", "lu_meng", "lu_meng",
+      "gan_ning", "gan_ning", "tai_shi_ci", "tai_shi_ci", "lu_su", "lu_su",
+      "sun_shang_xiang", "sun_shang_xiang", "huo_gong", "huo_gong",
+      "jie_dong_feng", "jie_dong_feng", "jiu_ji", "jiu_ji", "zhao_yun", "zhao_yun",
+      "ma_chao", "ma_chao"
+    ],
+    "enemy_deck": [
+      "cao_cao", "cao_cao", "xia_hou_dun", "xia_hou_dun", "xu_chu", "xu_chu",
+      "zhang_liao", "zhang_liao", "si_ma_yi", "si_ma_yi", "xun_yu", "xun_yu",
+      "guo_jia", "guo_jia", "qingqi", "qingqi", "zhoubing", "zhoubing",
+      "luo_shi", "luo_shi", "jian_yi", "jian_yi", "mu_bing", "mu_bing"
+    ]
+  },
+  {
+    "id": "yiling",
+    "type": "single",
+    "name": "夷陵之战",
+    "desc": "蜀吴对决，火烧连营定乾坤。单关卡：双方卡组由开发者指定。",
+    "player_name": "陆逊",
+    "enemy_name": "刘备",
+    "player_faction": "吴",
+    "enemy_faction": "蜀",
+    "player_leader": "lu_xun",
+    "enemy_leader": "liu_bei",
+    "player_hp": 22,
+    "enemy_hp": 24,
+    "difficulty": "hard",
+    "seed": 1003,
+    "player_deck": [
+      "lu_xun", "lu_xun", "lu_meng", "lu_meng", "gan_ning", "gan_ning",
+      "tai_shi_ci", "tai_shi_ci", "lu_su", "lu_su", "sun_shang_xiang", "sun_shang_xiang",
+      "huo_gong", "huo_gong", "jie_dong_feng", "jie_dong_feng", "jiu_ji", "jiu_ji",
+      "zhao_yun", "zhao_yun", "ma_chao", "ma_chao", "pang_tong", "pang_tong"
+    ],
+    "enemy_deck": [
+      "liu_bei", "liu_bei", "zhang_fei", "zhang_fei", "zhao_yun", "zhao_yun",
+      "ma_chao", "ma_chao", "huang_zhong", "huang_zhong", "pang_tong", "pang_tong",
+      "fa_zheng", "fa_zheng", "wei_yan", "wei_yan", "zhoubing", "zhoubing",
+      "yan_liang", "yan_liang", "jian_yi", "jian_yi", "mu_bing", "mu_bing"
+    ]
+  },
+  {
+    "id": "run_east_wind_1",
+    "type": "run",
+    "run_id": "east_wind",
+    "run_index": 1,
+    "run_total": 3,
+    "name": "连续战役：江东起兵 · 第一关",
+    "desc": "选择初始卡组，胜利后从 3 张奖励牌中选择 1 张加入卡组。",
+    "player_name": "玩家",
+    "enemy_name": "山寨先锋",
+    "enemy_faction": "群雄",
+    "enemy_leader": "",
+    "player_hp": 20,
+    "enemy_hp": 16,
+    "difficulty": "easy",
+    "seed": 2001,
+    "enemy_deck": [
+      "lv_bu", "lv_bu", "zhoubing", "zhoubing", "qingqi", "qingqi",
+      "yan_liang", "yan_liang", "jian_yi", "jian_yi", "mu_bing", "mu_bing",
+      "luo_shi", "luo_shi", "huang_zhong", "huang_zhong", "fa_zheng", "fa_zheng"
+    ],
+    "rewards": ["zhang_liao", "pang_tong", "fang_tian_hua_ji"]
+  },
+  {
+    "id": "run_east_wind_2",
+    "type": "run",
+    "run_id": "east_wind",
+    "run_index": 2,
+    "run_total": 3,
+    "name": "连续战役：江东起兵 · 第二关",
+    "desc": "继续使用上一关的卡组，再获得一次强化。",
+    "player_name": "玩家",
+    "enemy_name": "曹军校尉",
+    "enemy_faction": "魏",
+    "enemy_leader": "cao_cao",
+    "player_hp": 20,
+    "enemy_hp": 20,
+    "difficulty": "normal",
+    "seed": 2002,
+    "enemy_deck": [
+      "cao_cao", "cao_cao", "xia_hou_dun", "xia_hou_dun", "xu_chu", "xu_chu",
+      "zhang_liao", "zhang_liao", "si_ma_yi", "si_ma_yi", "guo_jia", "guo_jia",
+      "luo_shi", "luo_shi", "qingqi", "qingqi", "jia_xu", "jia_xu"
+    ],
+    "rewards": ["xu_chu", "ma_chao", "chi_tu_ma"]
+  },
+  {
+    "id": "run_east_wind_3",
+    "type": "run",
+    "run_id": "east_wind",
+    "run_index": 3,
+    "run_total": 3,
+    "name": "连续战役：江东起兵 · 最终关",
+    "desc": "打完这场，你的临时卡组将成长为一副完整编队。",
+    "player_name": "玩家",
+    "enemy_name": "蜀军都督",
+    "enemy_faction": "蜀",
+    "enemy_leader": "liu_bei",
+    "player_hp": 22,
+    "enemy_hp": 24,
+    "difficulty": "hard",
+    "seed": 2003,
+    "enemy_deck": [
+      "liu_bei", "liu_bei", "zhang_fei", "zhang_fei", "zhao_yun", "zhao_yun",
+      "ma_chao", "ma_chao", "pang_tong", "pang_tong", "fa_zheng", "fa_zheng",
+      "wei_yan", "wei_yan", "gu_ji", "gu_ji", "kong_cheng_ji", "kong_cheng_ji"
+    ],
+    "rewards": ["jia_xu", "wei_yan", "qing_long_yue_yan_dao"]
+  }
+]
