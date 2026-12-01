@@ -37,5 +37,69 @@
       "tai_shi_ci", "tai_shi_ci", "lu_su", "lu_su", "sun_shang_xiang", "sun_shang_xiang",
       "huo_gong", "huo_gong", "jie_dong_feng", "jie_dong_feng", "kong_cheng_ji", "kong_cheng_ji"
     ]
+  },
+  {
+    "id": "start_qin",
+    "run_id": "warring_states",
+    "theme": "战国",
+    "name": "秦国开局",
+    "faction": "秦",
+    "leader": "shang_yang",
+    "desc": "以商鞅变法为核心，依靠抽牌与秦军弩手推进。",
+    "cards": [
+      "shang_yang", "shang_yang", "qin_jun_nu", "qin_jun_nu",
+      "lian_heng", "lian_heng", "tian_ji", "tian_ji",
+      "zhoubing", "zhoubing", "qingqi", "qingqi",
+      "luo_shi", "luo_shi", "mu_bing", "mu_bing",
+      "kong_cheng_ji", "kong_cheng_ji"
+    ]
+  },
+  {
+    "id": "start_zhao",
+    "run_id": "warring_states",
+    "theme": "战国",
+    "name": "赵国开局",
+    "faction": "赵",
+    "leader": "lian_po",
+    "desc": "以廉颇坚守为核心，靠护盾与消耗取胜。",
+    "cards": [
+      "lian_po", "lian_po", "zhao_jun", "zhao_jun",
+      "lin_xiang_ru", "lin_xiang_ru", "tian_ji", "tian_ji",
+      "zhoubing", "zhoubing", "qingqi", "qingqi",
+      "kong_cheng_ji", "kong_cheng_ji", "jiu_ji", "jiu_ji",
+      "mu_bing", "mu_bing"
+    ]
+  },
+  {
+    "id": "start_tang",
+    "run_id": "sui_tang",
+    "theme": "隋唐",
+    "name": "唐军开局",
+    "faction": "唐",
+    "leader": "qin_qiong",
+    "desc": "以秦琼为核心，玄甲军冲锋开路。",
+    "cards": [
+      "qin_qiong", "qin_qiong", "xuan_jia_jun", "xuan_jia_jun",
+      "chang_sun_wuji", "chang_sun_wuji", "zhen_guan_zhi_zhi", "zhen_guan_zhi_zhi",
+      "qingqi", "qingqi", "zhoubing", "zhoubing",
+      "huo_gong", "huo_gong", "jiu_ji", "jiu_ji",
+      "kong_cheng_ji", "kong_cheng_ji"
+    ]
+  },
+  {
+    "id": "start_sui",
+    "run_id": "sui_tang",
+    "theme": "隋唐",
+    "name": "隋军开局",
+    "faction": "隋",
+    "leader": "yu_chi_gong",
+    "desc": "以尉迟恭为核心，依靠护盾与重甲推进。",
+    "cards": [
+      "yu_chi_gong", "yu_chi_gong", "sui_jun", "sui_jun",
+      "li_jing", "li_jing", "xuan_wu_men", "xuan_wu_men",
+      "zhoubing", "zhoubing", "qingqi", "qingqi",
+      "kong_cheng_ji", "kong_cheng_ji", "jiu_ji", "jiu_ji",
+      "mu_bing", "mu_bing"
+    ]
   }
 ]

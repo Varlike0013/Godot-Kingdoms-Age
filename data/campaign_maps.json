@@ -1,0 +1,107 @@
+[
+  {
+    "id": "east_wind",
+    "theme": "三国",
+    "name": "江东起兵",
+    "desc": "从山寨到江东霸主，逐步构筑完整卡组。",
+    "unlocked_by": "",
+    "start_node": "ew_1",
+    "nodes": [
+      {
+        "id": "ew_1",
+        "type": "normal",
+        "mission_id": "run_east_wind_1",
+        "next": ["ew_2"]
+      },
+      {
+        "id": "ew_2",
+        "type": "elite",
+        "mission_id": "run_east_wind_2",
+        "next": ["ew_reward"]
+      },
+      {
+        "id": "ew_reward",
+        "type": "reward",
+        "reward_kind": "card",
+        "rewards": ["zhang_liao", "pang_tong", "fang_tian_hua_ji"],
+        "next": ["ew_3"]
+      },
+      {
+        "id": "ew_3",
+        "type": "boss",
+        "mission_id": "run_east_wind_3",
+        "next": []
+      }
+    ]
+  },
+  {
+    "id": "warring_states",
+    "theme": "战国",
+    "name": "秦赵争锋",
+    "desc": "七雄并起，变法与兵法决定天下归属。",
+    "unlocked_by": "east_wind",
+    "start_node": "ws_1",
+    "nodes": [
+      {
+        "id": "ws_1",
+        "type": "normal",
+        "mission_id": "run_warring_1",
+        "next": ["ws_2"]
+      },
+      {
+        "id": "ws_2",
+        "type": "elite",
+        "mission_id": "run_warring_2",
+        "next": ["ws_reward"]
+      },
+      {
+        "id": "ws_reward",
+        "type": "reward",
+        "reward_kind": "card",
+        "rewards": ["shang_yang", "bai_qi", "lian_heng"],
+        "next": ["ws_boss"]
+      },
+      {
+        "id": "ws_boss",
+        "type": "boss",
+        "mission_id": "run_warring_boss",
+        "next": []
+      }
+    ]
+  },
+  {
+    "id": "sui_tang",
+    "theme": "隋唐",
+    "name": "玄武门之变",
+    "desc": "从瓦岗烽烟到贞观盛世，重骑与谋臣并肩。",
+    "unlocked_by": "warring_states",
+    "start_node": "st_1",
+    "nodes": [
+      {
+        "id": "st_1",
+        "type": "normal",
+        "mission_id": "run_suitang_1",
+        "next": ["st_2"]
+      },
+      {
+        "id": "st_2",
+        "type": "elite",
+        "mission_id": "run_suitang_2",
+        "next": ["st_reward"]
+      },
+      {
+        "id": "st_reward",
+        "type": "reward",
+        "reward_kind": "card",
+        "rewards": ["qin_qiong", "li_jing", "xuan_wu_men"],
+        "next": ["st_boss"]
+      },
+      {
+        "id": "st_boss",
+        "type": "boss",
+        "mission_id": "run_suitang_boss",
+        "next": []
+      }
+    ]
+  }
+]

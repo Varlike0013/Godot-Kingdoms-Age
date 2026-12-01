@@ -28,12 +28,53 @@ var attacker_side: int = -1
 var spell_resolution_order: int = 0
 var pending_spell: Dictionary = {}
 var response_allowed_speeds: Array = []
+var pending_stargaze: Array = []
+var stargaze_player: int = -1
+var stargaze_options_count: int = 3
 
 
 func _init(card_database: Dictionary = {}, seed_value: int = 0) -> void:
 	card_db = card_database
 	last_seed = seed_value
 	rng.seed = seed_value
+
+
+func _build_lords(cfg: Dictionary) -> Array:
+	var lord_ids: Array = []
+	if cfg.has("lords") and cfg["lords"] is Array:
+		for id in cfg["lords"]:
+			if not lord_ids.has(str(id)):
+				lord_ids.append(str(id))
+	elif str(cfg.get("leader", "")) != "":
+		lord_ids.append(str(cfg.get("leader", "")))
+	var levels: Dictionary = cfg.get("lord_levels", {})
+	var result: Array = []
+	for id in lord_ids:
+		var card: Dictionary = card_db.get(id, {})
+		if card.is_empty():
+			continue
+		var level: int = 1
+		if levels.has(id):
+			level = int(levels[id])
+		elif cfg.has("lord_level"):
+			level = int(cfg.get("lord_level", 1))
+		level = clamp(level, 0, DeckValidator.MAX_LORD_LEVEL)
+		var passive: Dictionary = card.get("lord_passive", {})
+		var effect: String = str(passive.get("effect", "power"))
+		var values: Array = passive.get("values", [1, 2, 3])
+		var value: int = 0
+		if level > 0 and values.size() > 0:
+			value = int(values[min(level - 1, values.size() - 1)])
+		result.append({
+			"id": id,
+			"name": str(card.get("name", id)),
+			"level": level,
+			"skill_points": level,
+			"effect": effect,
+			"value": value,
+			"faction": str(card.get("faction", "群雄"))
+		})
+	return result
 
 
 func setup(player_configs: Array) -> void:
@@ -45,20 +86,37 @@ func setup(player_configs: Array) -> void:
 		var deck_ids: Array = cfg.get("deck_ids", [])
 		deck_ids = deck_ids.duplicate()
 		_shuffle(deck_ids)
-		var hp: int = int(cfg.get("hp", DEFAULT_NEXUS_HP))
+		var meta: Dictionary = cfg.get("meta", {})
+		var effects: Dictionary = meta.get("talent_effects", {})
+		var hp: int = int(cfg.get("hp", DEFAULT_NEXUS_HP)) + int(meta.get("hp_bonus", 0))
+		var start_shield: int = int(meta.get("shield_bonus", 0)) + int(effects.get("start_shield", 0))
 		players[i] = {
 			"name": str(cfg.get("name", "势力%d" % (i + 1))),
 			"faction": str(cfg.get("faction", "群雄")),
 			"leader": str(cfg.get("leader", "")),
 			"hp": hp,
 			"max_hp": hp,
-			"shield": 0,
+			"shield": start_shield,
 			"mana": 0,
 			"max_mana": 0,
 			"deck": deck_ids,
 			"hand": [],
-			"graveyard": []
+			"graveyard": [],
+			"lords": _build_lords(cfg),
+			"skill_points": 0,
+			"meta": meta.duplicate(true),
+			"viewed_uids": [],
+			"bagua_triggers": 0,
+			"lethal_guard": int(effects.get("kong_cheng_guard", 0)) > 0,
+			"revive_token": int(effects.get("qi_xing_revive", 0)) > 0,
+			"revealed_opponent_card": {},
+			"free_general_uid": -1,
+			"lord_leveled": false
 		}
+		var total_points: int = 0
+		for lord in players[i]["lords"]:
+			total_points += int(lord.get("skill_points", 0))
+		players[i]["skill_points"] = total_points
 
 	board = [[[], [], []], [[], [], []]]
 	current_player = 0
@@ -71,6 +129,9 @@ func setup(player_configs: Array) -> void:
 	spell_resolution_order = 0
 	pending_spell.clear()
 	response_allowed_speeds.clear()
+	pending_stargaze.clear()
+	stargaze_player = -1
+	stargaze_options_count = 3
 	match_log.clear()
 	rng.seed = last_seed
 	_log("对局开始：%s 对阵 %s" % [players[0]["name"], players[1]["name"]])
@@ -107,6 +168,8 @@ func apply_command(cmd: Dictionary) -> bool:
 			)
 		"pass_response":
 			return pass_response(int(cmd.get("pid", -1)))
+		"choose_stargaze":
+			return choose_stargaze(int(cmd.get("pid", -1)), int(cmd.get("index", -1)))
 		_:
 			return false
 
@@ -133,27 +196,49 @@ func play_card(pid: int, hand_index: int, lane: int, target: Variant) -> bool:
 	if card_type == "spell" and spell_needs_target(card) and not _valid_target(target):
 		return false
 	var cost: int = int(card.get("cost", 0))
+	if int(card.get("uid", -1)) == int(p.get("free_general_uid", -1)):
+		cost = 0
 	if cost > int(p["mana"]):
 		return false
 
 	p["mana"] = int(p["mana"]) - cost
+	if cost == 0:
+		p["free_general_uid"] = -1
 	p["hand"].remove_at(hand_index)
 
 	if card_type == "unit":
 		var keywords: Array = card.get("keywords", []) as Array
+		var card_id: String = str(card.get("id", ""))
+		var power_bonus: int = _lord_power_bonus(pid)
+		var effects: Dictionary = p.get("meta", {}).get("talent_effects", {})
+		var meta_attack: int = int(effects.get("unit_attack", 0))
+		var meta_health: int = int(effects.get("unit_health", 0))
+		var levels: Dictionary = p.get("meta", {}).get("general_levels", {})
+		if levels.has(card_id):
+			var general_level: int = clamp(int(levels[card_id]), 1, 30)
+			meta_attack += int(general_level / 10) + int(effects.get("general_attack", 0))
+			meta_health += int(general_level / 10) + int(effects.get("general_health", 0))
+		var attack: int = int(card.get("attack", 0)) + power_bonus + meta_attack
+		var health: int = int(card.get("health", 0)) + power_bonus + meta_health
+		if _lord_grants(pid, "charge", 2) and not keywords.has("charge"):
+			keywords.append("charge")
+		if _lord_grants(pid, "swift", 3) and not keywords.has("swift"):
+			keywords.append("swift")
 		var unit: Dictionary = {
 			"id": str(card.get("id", "")),
 			"name": str(card.get("name", "")),
 			"faction": str(card.get("faction", "群雄")),
-			"attack": int(card.get("attack", 0)),
-			"health": int(card.get("health", 0)),
-			"max_health": int(card.get("health", 0)),
+			"attack": attack,
+			"health": health,
+			"max_health": health,
 			"keywords": keywords.duplicate(),
 			"ready": keywords.has("charge"),
 			"uid": int(card.get("uid", rng.randi())),
 			"text": str(card.get("text", "")),
 			"equipment": []
 		}
+		if power_bonus > 0:
+			_log("主公被动为新武将提供 +%d/+%d" % [power_bonus, power_bonus])
 		board[pid][lane].append(unit)
 		_log("%s 在第%d路派出 %s" % [p["name"], lane + 1, unit["name"]])
 		if keywords.has("draw"):
@@ -266,6 +351,29 @@ func _resolve_pending_spell() -> void:
 	state_changed.emit()
 
 
+func _lord_power_bonus(pid: int) -> int:
+	var total: int = 0
+	for lord in players[pid]["lords"]:
+		if str(lord.get("effect", "")) == "power":
+			total += int(lord.get("value", 0))
+	return total
+
+
+func _lord_grants(pid: int, effect: String, min_level: int) -> bool:
+	for lord in players[pid]["lords"]:
+		if str(lord.get("effect", "")) == effect and int(lord.get("level", 1)) >= min_level:
+			return true
+	return false
+
+
+func _lord_passive_total(pid: int, effect: String) -> int:
+	var total: int = 0
+	for lord in players[pid]["lords"]:
+		if str(lord.get("effect", "")) == effect:
+			total += int(lord.get("value", 0))
+	return total
+
+
 func _speed_label(speed: String) -> String:
 	if speed == SPEED_FAST:
 		return "快速"
@@ -277,6 +385,10 @@ func _speed_label(speed: String) -> String:
 func end_turn(pid: int) -> bool:
 	if not _is_active(pid):
 		return false
+	if _has_effect(pid, "wolong_economy"):
+		var enemy: int = 1 - pid
+		players[enemy]["max_mana"] = max(1, int(players[enemy]["max_mana"]) - 1)
+		_log("卧龙蓄势：%s 下回合计策点上限 -1" % players[enemy]["name"])
 	attacker_side = pid
 	pending_attacks.clear()
 	blockers.clear()
@@ -380,15 +492,62 @@ func start_round(pid: int) -> void:
 	current_player = pid
 	phase = "action"
 	var p: Dictionary = players[pid]
+	var effects: Dictionary = p.get("meta", {}).get("talent_effects", {})
 	p["max_mana"] = min(int(p["max_mana"]) + 1, MAX_MANA)
 	p["mana"] = p["max_mana"]
+	p["bagua_triggers"] = 0
+	if round == 1:
+		var meta: Dictionary = p.get("meta", {})
+		var mana_bonus: int = int(meta.get("mana_bonus", 0)) + int(effects.get("start_mana", 0))
+		if mana_bonus > 0:
+			p["mana"] = min(int(p["mana"]) + mana_bonus, MAX_MANA)
+			p["max_mana"] = min(int(p["max_mana"]) + mana_bonus, MAX_MANA)
+			_log("局外养成提供 %d 点起始计策点" % mana_bonus)
 	for side in range(2):
 		for lane in range(LANES):
 			for unit in board[side][lane]:
 				if side == pid:
 					unit["ready"] = true
-	draw_cards(pid, 1)
-	_log("第%d回合：%s 行动，计策点 %d/%d" % [round, p["name"], p["mana"], p["max_mana"]])
+
+	var stargaze_active: bool = int(effects.get("stargaze_count", 0)) > 0 or _lord_passive_total(pid, "stargaze") > 0
+	if stargaze_active:
+		var count: int = int(effects.get("stargaze_count", 0))
+		if count <= 0:
+			count = _lord_passive_total(pid, "stargaze")
+		count += int(effects.get("stargaze_count_plus", 0))
+		count = clamp(count, 2, 6)
+		if int(effects.get("stargaze_draw_normal", 0)) > 0:
+			draw_cards(pid, 1)
+			_log("观星简悟：先进行 1 次普通抽牌")
+		_begin_stargaze(pid, count)
+	else:
+		draw_cards(pid, 1)
+		if round == 1:
+			var start_draw: int = int(effects.get("start_draw", 0))
+			if start_draw > 0:
+				draw_cards(pid, start_draw)
+				_log("局外养成额外抽 %d 张牌" % start_draw)
+		var draw_bonus: int = max(0, _lord_passive_total(pid, "draw") - 1)
+		if draw_bonus > 0:
+			draw_cards(pid, draw_bonus)
+			_log("主公被动额外抽 %d 张牌" % draw_bonus)
+
+	if round == 1 and int(effects.get("wolong_economy", 0)) > 0:
+		_ensure_general_in_hand(pid, "zhuge_liang")
+	if round == 3 and int(effects.get("wolong_field", 0)) > 0:
+		_field_free_general(pid, "zhuge_liang")
+
+	var shield_bonus: int = _lord_passive_total(pid, "shield")
+	if shield_bonus > 0:
+		p["shield"] = int(p["shield"]) + shield_bonus
+		_log("主公被动获得 %d 点护盾" % shield_bonus)
+	var heal_bonus: int = _lord_passive_total(pid, "heal")
+	if heal_bonus > 0:
+		p["hp"] = min(int(p["hp"]) + heal_bonus, int(p["max_hp"]))
+		_log("主公被动恢复 %d 点生命" % heal_bonus)
+	_log("第%d回合：%s 行动，计策点 %d/%d，技能点 %d" % [
+		round, p["name"], p["mana"], p["max_mana"], p["skill_points"]
+	])
 	state_changed.emit()
 
 
@@ -409,7 +568,131 @@ func draw_cards(pid: int, count: int) -> void:
 		var base: Dictionary = card_db.get(id, {})
 		if base.is_empty():
 			continue
-		p["hand"].append(_create_card_instance(base))
+		var card: Dictionary = _create_card_instance(base)
+		p["hand"].append(card)
+		var observer: int = 1 - pid
+		if int(players[observer].get("meta", {}).get("talent_effects", {}).get("reveal_opponent_draw", 0)) > 0:
+			players[observer]["revealed_opponent_card"] = card.duplicate(true)
+			_log("%s 窥见 %s 抽到 %s" % [
+				players[observer]["name"], p["name"], card.get("name", "")
+			])
+
+
+func _has_effect(pid: int, effect: String) -> bool:
+	return int(players[pid].get("meta", {}).get("talent_effects", {}).get(effect, 0)) > 0
+
+
+func _mark_viewed(pid: int, card: Dictionary) -> void:
+	var uid: int = int(card.get("uid", -1))
+	var uids: Array = players[pid].get("viewed_uids", [])
+	if not uids.has(uid):
+		uids.append(uid)
+	players[pid]["viewed_uids"] = uids
+	card["viewed"] = true
+
+
+func _begin_stargaze(pid: int, count: int) -> void:
+	pending_stargaze.clear()
+	stargaze_player = pid
+	stargaze_options_count = count
+	var p: Dictionary = players[pid]
+	for _i in range(count):
+		if p["deck"].is_empty():
+			if p["graveyard"].is_empty():
+				break
+			p["deck"] = p["graveyard"].duplicate()
+			p["graveyard"].clear()
+			_shuffle(p["deck"])
+		if p["deck"].is_empty():
+			break
+		var id: String = str(p["deck"].pop_back())
+		var base: Dictionary = card_db.get(id, {})
+		if base.is_empty():
+			continue
+		var card: Dictionary = _create_card_instance(base)
+		_mark_viewed(pid, card)
+		pending_stargaze.append(card)
+	phase = "stargaze"
+	if not pending_stargaze.is_empty():
+		_log("%s 发动观星，观看了 %d 张牌" % [p["name"], pending_stargaze.size()])
+
+
+func choose_stargaze(pid: int, index: int) -> bool:
+	if winner != -1 or phase != "stargaze" or pid != stargaze_player:
+		return false
+	if index < 0 or index >= pending_stargaze.size():
+		return false
+	var p: Dictionary = players[pid]
+	var chosen: Dictionary = pending_stargaze[index]
+	if p["hand"].size() < HAND_LIMIT:
+		p["hand"].append(chosen)
+	else:
+		p["graveyard"].append(chosen)
+	for i in range(pending_stargaze.size()):
+		if i == index:
+			continue
+		p["deck"].append(pending_stargaze[i])
+	pending_stargaze.clear()
+	_shuffle(p["deck"])
+	phase = "action"
+	stargaze_player = -1
+	_log("%s 选择 %s 加入手牌，其余观星牌回到牌堆" % [p["name"], chosen.get("name", "")])
+	_check_stargaze_level_up(pid)
+	state_changed.emit()
+	return true
+
+
+func _check_stargaze_level_up(pid: int) -> void:
+	var p: Dictionary = players[pid]
+	if bool(p.get("lord_leveled", false)):
+		return
+	var threshold: int = int(p.get("meta", {}).get("talent_effects", {}).get("stargaze_threshold", 80))
+	threshold = clamp(threshold, 10, 100)
+	var total: int = p["deck"].size() + p["hand"].size() + p["graveyard"].size()
+	if total <= 0:
+		return
+	var viewed: int = (p.get("viewed_uids", []) as Array).size()
+	if viewed * 100 < total * threshold:
+		return
+	p["lord_leveled"] = true
+	for lord in p["lords"]:
+		lord["level"] = min(int(lord.get("level", 1)) + 1, DeckValidator.MAX_LORD_LEVEL)
+		lord["skill_points"] = int(lord.get("level", 1))
+	p["skill_points"] = int(p.get("skill_points", 0)) + 1
+	for lane in range(LANES):
+		for unit in board[pid][lane]:
+			unit["attack"] = int(unit.get("attack", 0)) + 1
+			unit["health"] = int(unit.get("health", 0)) + 1
+			unit["max_health"] = int(unit.get("max_health", 0)) + 1
+	if not _has_effect(pid, "bagua_chance"):
+		p["meta"]["talent_effects"]["bagua_chance"] = 30
+	_log("观星进度达标：主公升级，全军 +1/+1，并觉醒八卦阵（30%）")
+
+
+func _ensure_general_in_hand(pid: int, general_id: String) -> void:
+	var p: Dictionary = players[pid]
+	for card in p["hand"]:
+		if str(card.get("id", "")) == general_id:
+			return
+	for i in range(p["deck"].size()):
+		if str(p["deck"][i]) == general_id:
+			var id: String = str(p["deck"].pop_at(i))
+			p["hand"].append(_create_card_instance(card_db[id]))
+			_log("%s 因卧龙效果找到 %s" % [p["name"], card_db[id].get("name", general_id)])
+			return
+
+
+func _field_free_general(pid: int, general_id: String) -> void:
+	var p: Dictionary = players[pid]
+	for card in p["hand"]:
+		if str(card.get("id", "")) == general_id:
+			p["free_general_uid"] = int(card.get("uid", -1))
+			_log("%s 因卧龙出山可免费登场 %s" % [p["name"], card.get("name", general_id)])
+			return
+	var card: Dictionary = _create_card_instance(card_db.get(general_id, {}))
+	p["hand"].append(card)
+	p["free_general_uid"] = int(card.get("uid", -1))
+	_log("%s 因卧龙出山抽到并免费登场 %s" % [p["name"], card.get("name", general_id)])
 
 
 func spell_needs_target(card: Dictionary) -> bool:
@@ -428,6 +711,8 @@ func get_state(viewer: int = -1) -> Dictionary:
 		"blockers": {},
 		"pending_spell": pending_spell.duplicate(true),
 		"response_allowed_speeds": response_allowed_speeds.duplicate(),
+		"pending_stargaze": pending_stargaze.duplicate(true),
+		"stargaze_player": stargaze_player,
 		"spell_resolution_order": spell_resolution_order,
 		"log": match_log.duplicate(),
 		"board": []
@@ -470,6 +755,14 @@ func get_state(viewer: int = -1) -> Dictionary:
 			"name": p["name"],
 			"faction": p["faction"],
 			"leader": p["leader"],
+			"lords": p["lords"].duplicate(true),
+			"skill_points": p["skill_points"],
+			"meta": p["meta"].duplicate(true),
+			"viewed_count": (p.get("viewed_uids", []) as Array).size(),
+			"bagua_triggers": p.get("bagua_triggers", 0),
+			"lethal_guard": p.get("lethal_guard", false),
+			"revive_token": p.get("revive_token", false),
+			"revealed_opponent_card": p.get("revealed_opponent_card", {}).duplicate(true),
 			"hp": p["hp"],
 			"max_hp": p["max_hp"],
 			"shield": p["shield"],
@@ -503,7 +796,8 @@ func _create_card_instance(base: Dictionary) -> Dictionary:
 		"attack_bonus": int(base.get("attack_bonus", 0)),
 		"health_bonus": int(base.get("health_bonus", 0)),
 		"text": str(base.get("text", "")),
-		"uid": rng.randi()
+		"uid": rng.randi(),
+		"viewed": false
 	}
 
 
@@ -636,7 +930,13 @@ func _deal_to_nexus(side: int, amount: int) -> void:
 	var absorbed: int = min(int(p["shield"]), amount)
 	p["shield"] = int(p["shield"]) - absorbed
 	var real: int = amount - absorbed
-	p["hp"] = int(p["hp"]) - real
+	var hp_before: int = int(p["hp"])
+	p["hp"] = hp_before - real
+	if hp_before > 0 and int(p["hp"]) <= 0 and bool(p.get("lethal_guard", false)):
+		p["lethal_guard"] = false
+		p["hp"] = 1
+		_log("空城计触发：%s 免疫本次致死伤害" % p["name"])
+		return
 	_log("%s 受到 %d 点伤害（护盾吸收 %d），剩余 %d 生命" % [p["name"], real, absorbed, p["hp"]])
 
 
@@ -650,6 +950,15 @@ func _resolve_attack(attacker_side: int, chosen_blockers: Dictionary) -> void:
 		for attacker in attackers:
 			if not bool(attacker.get("ready", false)) or not _unit_alive(attacker):
 				continue
+			var defender_player: Dictionary = players[defender_side]
+			var bagua_chance: int = int(defender_player.get("meta", {}).get("talent_effects", {}).get("bagua_chance", 0))
+			var bagua_max: int = 2 if _has_effect(defender_side, "bagua_two_triggers") else 1
+			if bagua_chance > 0 and int(defender_player.get("bagua_triggers", 0)) < bagua_max:
+				if rng.randf() * 100.0 < float(bagua_chance):
+					defender_player["bagua_triggers"] = int(defender_player.get("bagua_triggers", 0)) + 1
+					_log("八卦阵触发：%s 的攻击落空" % attacker.get("name", "武将"))
+					attacker["ready"] = false
+					continue
 			if not blocker.is_empty() and _unit_alive(blocker):
 				_fight(attacker, blocker)
 			else:
@@ -678,6 +987,15 @@ func _fight(attacker: Dictionary, defender: Dictionary) -> void:
 
 
 func _check_winner() -> void:
+	for pid in range(2):
+		var p: Dictionary = players[pid]
+		if int(p["hp"]) <= 0 and bool(p.get("revive_token", false)):
+			p["revive_token"] = false
+			if rng.randf() * 100.0 < float(p.get("meta", {}).get("talent_effects", {}).get("qi_xing_revive", 77)):
+				p["hp"] = int(p["max_hp"])
+				_log("七星灯触发：%s 复活并恢复满血" % p["name"])
+			else:
+				_log("七星灯未能救回 %s" % p["name"])
 	var hp0: int = int(players[0]["hp"])
 	var hp1: int = int(players[1]["hp"])
 	if hp0 > 0 and hp1 > 0:

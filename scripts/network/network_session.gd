@@ -3,7 +3,7 @@ class_name NetworkSession
 
 signal connected(battle_pid: int)
 signal command_received(cmd: Dictionary)
-signal deck_received(sender_pid: int, deck_ids: Array)
+signal deck_received(sender_pid: int, deck_data: Dictionary)
 signal connection_failed(message: String)
 
 const PORT: int = 7777
@@ -52,10 +52,10 @@ func send_command(cmd: Dictionary) -> void:
 	rpc_id(remote_pid, "rpc_command", cmd)
 
 
-func send_deck(deck_ids: Array) -> void:
+func send_deck(deck_data: Dictionary) -> void:
 	if remote_pid == -1:
 		return
-	rpc_id(remote_pid, "rpc_deck", deck_ids)
+	rpc_id(remote_pid, "rpc_deck", deck_data)
 
 
 func close() -> void:
@@ -81,5 +81,5 @@ func rpc_command(cmd: Dictionary) -> void:
 
 
 @rpc("any_peer", "reliable")
-func rpc_deck(deck_ids: Array) -> void:
-	deck_received.emit(multiplayer.get_remote_sender_id(), deck_ids)
+func rpc_deck(deck_data: Dictionary) -> void:
+	deck_received.emit(multiplayer.get_remote_sender_id(), deck_data)

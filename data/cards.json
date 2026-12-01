@@ -4,6 +4,7 @@
     "name": "州兵",
     "faction": "群雄",
     "type": "unit",
+    "kind": "soldier",
     "cost": 1,
     "attack": 1,
     "health": 2,
@@ -15,6 +16,7 @@
     "name": "青州兵",
     "faction": "魏",
     "type": "unit",
+    "kind": "soldier",
     "cost": 2,
     "attack": 3,
     "health": 2,
@@ -31,7 +33,8 @@
     "health": 4,
     "keywords": ["tough"],
     "leader": true,
-    "text": "主公 · 坚韧：受到的伤害减少 1。"
+    "lord_passive": {"effect": "power", "values": [1, 2, 3]},
+    "text": "主公 · 被动：新武将获得 +技能点/+技能点。"
   },
   {
     "id": "zhang_fei",
@@ -65,7 +68,8 @@
     "health": 5,
     "keywords": ["draw"],
     "leader": true,
-    "text": "主公 · 锦囊：登场时抽 1 张牌。"
+    "lord_passive": {"effect": "stargaze", "values": [3, 4, 5]},
+    "text": "主公 · 观星：回合开始时公示 3 张牌并选 1 张，其余标记后洗回牌堆。"
   },
   {
     "id": "cao_cao",
@@ -77,7 +81,8 @@
     "health": 5,
     "keywords": ["tough"],
     "leader": true,
-    "text": "主公 · 坚韧：受到的伤害减少 1。"
+    "lord_passive": {"effect": "shield", "values": [1, 2, 3]},
+    "text": "主公 · 被动：每回合获得 技能点 点护盾。"
   },
   {
     "id": "xia_hou_dun",
@@ -111,7 +116,8 @@
     "health": 4,
     "keywords": ["draw"],
     "leader": true,
-    "text": "主公 · 雅量：登场时抽 1 张牌。"
+    "lord_passive": {"effect": "draw", "values": [1, 2, 3]},
+    "text": "主公 · 被动：每回合额外抽 技能点-1 张牌。"
   },
   {
     "id": "sun_quan",
@@ -123,7 +129,8 @@
     "health": 6,
     "keywords": [],
     "leader": true,
-    "text": "主公 · 江东之主，血量厚重。"
+    "lord_passive": {"effect": "heal", "values": [1, 2, 3]},
+    "text": "主公 · 被动：每回合恢复 技能点 点生命。"
   },
   {
     "id": "lv_bu",
@@ -190,7 +197,8 @@
     "health": 6,
     "keywords": ["tough"],
     "leader": true,
-    "text": "主公 · 仁德：坚韧，适合持久作战。"
+    "lord_passive": {"effect": "shield", "values": [1, 2, 3]},
+    "text": "主公 · 被动：每回合获得 技能点 点护盾。"
   },
   {
     "id": "ma_chao",
@@ -356,7 +364,8 @@
     "health": 6,
     "keywords": ["draw"],
     "leader": true,
-    "text": "主公 · 锦囊：登场时抽 1 张牌。"
+    "lord_passive": {"effect": "draw", "values": [1, 2, 3]},
+    "text": "主公 · 被动：每回合额外抽 技能点-1 张牌。"
   },
   {
     "id": "lu_su",
@@ -390,7 +399,8 @@
     "health": 7,
     "keywords": ["tough"],
     "leader": true,
-    "text": "主公 · 坚韧：河北大军的核心。"
+    "lord_passive": {"effect": "power", "values": [1, 2, 3]},
+    "text": "主公 · 被动：新武将获得 +技能点/+技能点。"
   },
   {
     "id": "yan_liang",
@@ -402,6 +412,78 @@
     "health": 2,
     "keywords": ["charge"],
     "text": "冲锋：登场当回合即可攻击。"
+  },
+  {
+    "id": "shan_zei",
+    "name": "山贼",
+    "faction": "群雄",
+    "type": "unit",
+    "kind": "bandit",
+    "cost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": [],
+    "text": "非武将 · 占山为王的亡命之徒。"
+  },
+  {
+    "id": "huang_jin_shi_bing",
+    "name": "黄巾士兵",
+    "faction": "群雄",
+    "type": "unit",
+    "kind": "soldier",
+    "cost": 1,
+    "attack": 1,
+    "health": 2,
+    "keywords": [],
+    "text": "非武将 · 黄巾军的基础兵员。"
+  },
+  {
+    "id": "huang_jin_li_shi",
+    "name": "黄巾力士",
+    "faction": "群雄",
+    "type": "unit",
+    "kind": "soldier",
+    "cost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": ["tough"],
+    "text": "非武将 · 坚韧的黄巾精锐。"
+  },
+  {
+    "id": "guan_jun_gong_shou",
+    "name": "官军弓手",
+    "faction": "魏",
+    "type": "unit",
+    "kind": "soldier",
+    "cost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": ["swift"],
+    "text": "非武将 · 迅捷的朝廷弓手。"
+  },
+  {
+    "id": "xi_liang_qi_bing",
+    "name": "西凉骑兵",
+    "faction": "群雄",
+    "type": "unit",
+    "kind": "soldier",
+    "cost": 3,
+    "attack": 3,
+    "health": 2,
+    "keywords": ["charge"],
+    "text": "非武将 · 冲锋的西凉铁骑。"
+  },
+  {
+    "id": "nan_yang_shou_jun",
+    "name": "南阳守军",
+    "faction": "群雄",
+    "type": "unit",
+    "kind": "soldier",
+    "cost": 2,
+    "attack": 1,
+    "health": 4,
+    "keywords": ["tough"],
+    "text": "非武将 · 擅长守城的坚韧步兵。"
   },
   {
     "id": "jie_dong_feng",
@@ -446,6 +528,214 @@
     "effect": "buff_own_1",
     "speed": "slow",
     "text": "慢速：己方所有武将获得 +1/+1。"
+  },
+  {
+    "id": "shang_yang",
+    "name": "商鞅",
+    "theme": "战国",
+    "faction": "秦",
+    "type": "unit",
+    "cost": 4,
+    "attack": 2,
+    "health": 5,
+    "keywords": ["draw"],
+    "leader": true,
+    "lord_passive": {"effect": "draw", "values": [1, 2, 3]},
+    "text": "主公 · 被动：每回合额外抽 技能点-1 张牌。"
+  },
+  {
+    "id": "bai_qi",
+    "name": "白起",
+    "theme": "战国",
+    "faction": "秦",
+    "type": "unit",
+    "cost": 6,
+    "attack": 6,
+    "health": 5,
+    "keywords": ["tough"],
+    "leader": true,
+    "lord_passive": {"effect": "power", "values": [1, 2, 3]},
+    "text": "主公 · 被动：新武将获得 +技能点/+技能点。"
+  },
+  {
+    "id": "lian_po",
+    "name": "廉颇",
+    "theme": "战国",
+    "faction": "赵",
+    "type": "unit",
+    "cost": 4,
+    "attack": 3,
+    "health": 6,
+    "keywords": ["tough"],
+    "leader": true,
+    "lord_passive": {"effect": "shield", "values": [1, 2, 3]},
+    "text": "主公 · 被动：每回合获得 技能点 点护盾。"
+  },
+  {
+    "id": "lin_xiang_ru",
+    "name": "蔺相如",
+    "theme": "战国",
+    "faction": "赵",
+    "type": "unit",
+    "cost": 3,
+    "attack": 2,
+    "health": 5,
+    "keywords": ["draw"],
+    "text": "锦囊：登场时抽 1 张牌。"
+  },
+  {
+    "id": "qin_jun_nu",
+    "name": "秦军弩手",
+    "theme": "战国",
+    "faction": "秦",
+    "type": "unit",
+    "kind": "soldier",
+    "cost": 2,
+    "attack": 2,
+    "health": 2,
+    "keywords": ["swift"],
+    "text": "非武将 · 迅捷的秦军弩手。"
+  },
+  {
+    "id": "zhao_jun",
+    "name": "赵卒",
+    "theme": "战国",
+    "faction": "赵",
+    "type": "unit",
+    "kind": "soldier",
+    "cost": 1,
+    "attack": 1,
+    "health": 3,
+    "keywords": [],
+    "text": "非武将 · 坚韧的赵国步兵。"
+  },
+  {
+    "id": "lian_heng",
+    "name": "连横",
+    "theme": "战国",
+    "faction": "秦",
+    "type": "spell",
+    "cost": 3,
+    "keywords": [],
+    "effect": "damage_1_all",
+    "speed": "slow",
+    "text": "慢速：对所有敌方武将造成 1 点伤害。"
+  },
+  {
+    "id": "tian_ji",
+    "name": "田忌赛马",
+    "theme": "战国",
+    "faction": "赵",
+    "type": "spell",
+    "cost": 2,
+    "keywords": [],
+    "effect": "draw_2",
+    "speed": "fast",
+    "text": "快速：抽 2 张牌。"
+  },
+  {
+    "id": "qin_qiong",
+    "name": "秦琼",
+    "theme": "隋唐",
+    "faction": "唐",
+    "type": "unit",
+    "cost": 4,
+    "attack": 4,
+    "health": 5,
+    "keywords": ["charge"],
+    "leader": true,
+    "lord_passive": {"effect": "power", "values": [1, 2, 3]},
+    "text": "主公 · 被动：新武将获得 +技能点/+技能点。"
+  },
+  {
+    "id": "yu_chi_gong",
+    "name": "尉迟恭",
+    "theme": "隋唐",
+    "faction": "唐",
+    "type": "unit",
+    "cost": 5,
+    "attack": 5,
+    "health": 6,
+    "keywords": ["tough"],
+    "leader": true,
+    "lord_passive": {"effect": "shield", "values": [1, 2, 3]},
+    "text": "主公 · 被动：每回合获得 技能点 点护盾。"
+  },
+  {
+    "id": "li_jing",
+    "name": "李靖",
+    "theme": "隋唐",
+    "faction": "唐",
+    "type": "unit",
+    "cost": 5,
+    "attack": 3,
+    "health": 6,
+    "keywords": ["draw"],
+    "leader": true,
+    "lord_passive": {"effect": "draw", "values": [1, 2, 3]},
+    "text": "主公 · 被动：每回合额外抽 技能点-1 张牌。"
+  },
+  {
+    "id": "chang_sun_wuji",
+    "name": "长孙无忌",
+    "theme": "隋唐",
+    "faction": "唐",
+    "type": "unit",
+    "cost": 3,
+    "attack": 2,
+    "health": 5,
+    "keywords": ["draw"],
+    "text": "锦囊：登场时抽 1 张牌。"
+  },
+  {
+    "id": "xuan_jia_jun",
+    "name": "玄甲军",
+    "theme": "隋唐",
+    "faction": "唐",
+    "type": "unit",
+    "kind": "soldier",
+    "cost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": ["charge"],
+    "text": "非武将 · 冲锋的玄甲精骑。"
+  },
+  {
+    "id": "sui_jun",
+    "name": "隋军步卒",
+    "theme": "隋唐",
+    "faction": "隋",
+    "type": "unit",
+    "kind": "soldier",
+    "cost": 1,
+    "attack": 1,
+    "health": 2,
+    "keywords": [],
+    "text": "非武将 · 隋朝基础步兵。"
+  },
+  {
+    "id": "zhen_guan_zhi_zhi",
+    "name": "贞观之治",
+    "theme": "隋唐",
+    "faction": "唐",
+    "type": "spell",
+    "cost": 4,
+    "keywords": [],
+    "effect": "buff_own_1",
+    "speed": "slow",
+    "text": "慢速：己方所有武将获得 +1/+1。"
+  },
+  {
+    "id": "xuan_wu_men",
+    "name": "玄武门",
+    "theme": "隋唐",
+    "faction": "唐",
+    "type": "spell",
+    "cost": 2,
+    "keywords": [],
+    "effect": "damage_3",
+    "speed": "fast",
+    "text": "快速：对目标造成 3 点伤害。"
   },
   {
     "id": "fang_tian_hua_ji",

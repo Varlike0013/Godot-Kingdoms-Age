@@ -93,7 +93,7 @@ func _describe_deck(start: Dictionary) -> String:
 	var faction_text: PackedStringArray = PackedStringArray()
 	for faction in factions:
 		faction_text.append(str(faction))
-	return "%d 张 · 势力：%s · 主公：%s" % [cards.size(), "/".join(faction_text), leader_name]
+	return "%d 张 · 势力：%s · 预设主公：%s（下一步可任选武将）" % [cards.size(), "/".join(faction_text), leader_name]
 
 
 func _on_choose(start: Dictionary) -> void:

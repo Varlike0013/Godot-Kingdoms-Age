@@ -81,6 +81,17 @@ func respond_to_spell() -> void:
 	engine.apply_command({"type": "pass_response", "pid": pid})
 
 
+func respond_to_stargaze() -> void:
+	if engine == null or engine.winner != -1 or engine.phase != "stargaze" or engine.current_player != pid:
+		return
+	var options: Array = engine.pending_stargaze
+	if options.is_empty():
+		engine.apply_command({"type": "choose_stargaze", "pid": pid, "index": -1})
+		return
+	var index: int = rng.randi_range(0, options.size() - 1)
+	engine.apply_command({"type": "choose_stargaze", "pid": pid, "index": index})
+
+
 func respond_to_attack() -> void:
 	if engine == null or engine.winner != -1 or engine.phase != "block" or engine.current_player != pid:
 		return
@@ -143,8 +154,11 @@ func _score_card(card: Dictionary) -> int:
 		score += 2
 	if str(card.get("type", "")) == "spell":
 		score += 3
-	if difficulty == HARD and bool(card.get("leader", false)):
-		score += 3
+	if difficulty == HARD:
+		for lord in engine.players[pid]["lords"]:
+			if str(lord.get("id", "")) == str(card.get("id", "")):
+				score += 3
+				break
 	return score
 
 

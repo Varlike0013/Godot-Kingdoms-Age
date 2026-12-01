@@ -1,0 +1,197 @@
+{
+  "costs": {
+    "basic_card": 40,
+    "general_unlock": 200,
+    "level_up_base": 40,
+    "level_up_step": 10,
+    "talent_base": 120,
+    "talent_step": 60
+  },
+  "rewards": {
+    "single_win_blue": 40,
+    "single_win_purple": 10,
+    "run_win_blue": 30,
+    "run_win_purple": 15,
+    "pvp_win_yellow": 60,
+    "pvp_draw_yellow": 35,
+    "pvp_loss_yellow": 25
+  },
+  "common_bonuses": {
+    "hp_per_level": 0.4,
+    "shield_per_10_levels": 1,
+    "mana_per_15_levels": 1,
+    "general_power_per_10_levels": 1
+  },
+  "talent_templates": {
+    "power": [
+      [
+        {"id": "p1a", "name": "武将锋锐", "effect": "general_attack", "value": 1},
+        {"id": "p1b", "name": "武将坚甲", "effect": "general_health", "value": 1}
+      ],
+      [
+        {"id": "p2a", "name": "全军突击", "effect": "unit_attack", "value": 1},
+        {"id": "p2b", "name": "全军固守", "effect": "unit_health", "value": 1}
+      ],
+      [
+        {"id": "p3a", "name": "先手护盾", "effect": "start_shield", "value": 1},
+        {"id": "p3b", "name": "临时计策", "effect": "start_mana", "value": 1}
+      ],
+      [
+        {"id": "p4a", "name": "武将锋锐 II", "effect": "general_attack", "value": 2},
+        {"id": "p4b", "name": "武将坚甲 II", "effect": "general_health", "value": 2}
+      ],
+      [
+        {"id": "p5a", "name": "先手抽牌", "effect": "start_draw", "value": 1},
+        {"id": "p5b", "name": "坚城", "effect": "start_shield", "value": 2}
+      ],
+      [
+        {"id": "p6a", "name": "全军突击 II", "effect": "unit_attack", "value": 2},
+        {"id": "p6b", "name": "全军固守 II", "effect": "unit_health", "value": 2}
+      ]
+    ],
+    "draw": [
+      [
+        {"id": "d1a", "name": "锦囊初悟", "effect": "start_draw", "value": 1},
+        {"id": "d1b", "name": "计策充裕", "effect": "start_mana", "value": 1}
+      ],
+      [
+        {"id": "d2a", "name": "军略", "effect": "unit_attack", "value": 1},
+        {"id": "d2b", "name": "后勤", "effect": "unit_health", "value": 1}
+      ],
+      [
+        {"id": "d3a", "name": "二度锦囊", "effect": "start_draw", "value": 1},
+        {"id": "d3b", "name": "护军", "effect": "start_shield", "value": 1}
+      ],
+      [
+        {"id": "d4a", "name": "奇谋", "effect": "general_attack", "value": 2},
+        {"id": "d4b", "name": "稳守", "effect": "general_health", "value": 2}
+      ],
+      [
+        {"id": "d5a", "name": "三度锦囊", "effect": "start_draw", "value": 1},
+        {"id": "d5b", "name": "深谋", "effect": "start_mana", "value": 1}
+      ],
+      [
+        {"id": "d6a", "name": "全军奇袭", "effect": "unit_attack", "value": 2},
+        {"id": "d6b", "name": "全军蓄锐", "effect": "unit_health", "value": 2}
+      ]
+    ],
+    "shield": [
+      [
+        {"id": "s1a", "name": "坚壁", "effect": "start_shield", "value": 1},
+        {"id": "s1b", "name": "厚甲", "effect": "general_health", "value": 1}
+      ],
+      [
+        {"id": "s2a", "name": "主城加固", "effect": "start_shield", "value": 1},
+        {"id": "s2b", "name": "全军固守", "effect": "unit_health", "value": 1}
+      ],
+      [
+        {"id": "s3a", "name": "锋锐守军", "effect": "unit_attack", "value": 1},
+        {"id": "s3b", "name": "计策储备", "effect": "start_mana", "value": 1}
+      ],
+      [
+        {"id": "s4a", "name": "坚壁 II", "effect": "start_shield", "value": 2},
+        {"id": "s4b", "name": "厚甲 II", "effect": "general_health", "value": 2}
+      ],
+      [
+        {"id": "s5a", "name": "先手抽牌", "effect": "start_draw", "value": 1},
+        {"id": "s5b", "name": "主城加固 II", "effect": "start_shield", "value": 2}
+      ],
+      [
+        {"id": "s6a", "name": "全军反击", "effect": "unit_attack", "value": 2},
+        {"id": "s6b", "name": "全军坚壁", "effect": "unit_health", "value": 2}
+      ]
+    ],
+    "heal": [
+      [
+        {"id": "h1a", "name": "回春", "effect": "start_shield", "value": 1},
+        {"id": "h1b", "name": "养生", "effect": "general_health", "value": 1}
+      ],
+      [
+        {"id": "h2a", "name": "全军蓄锐", "effect": "unit_health", "value": 1},
+        {"id": "h2b", "name": "军心", "effect": "unit_attack", "value": 1}
+      ],
+      [
+        {"id": "h3a", "name": "计策充裕", "effect": "start_mana", "value": 1},
+        {"id": "h3b", "name": "先手抽牌", "effect": "start_draw", "value": 1}
+      ],
+      [
+        {"id": "h4a", "name": "回春 II", "effect": "general_health", "value": 2},
+        {"id": "h4b", "name": "坚城", "effect": "start_shield", "value": 2}
+      ],
+      [
+        {"id": "h5a", "name": "全军坚壁", "effect": "unit_health", "value": 2},
+        {"id": "h5b", "name": "全军突击", "effect": "unit_attack", "value": 2}
+      ],
+      [
+        {"id": "h6a", "name": "深谋", "effect": "start_mana", "value": 1},
+        {"id": "h6b", "name": "先手抽牌 II", "effect": "start_draw", "value": 1}
+      ]
+    ],
+    "zhuge": [
+      [
+        {"id": "zg1a", "name": "星海罗盘", "effect": "stargaze_count", "value": 4},
+        {"id": "zg1b", "name": "观星简悟", "effects": {"stargaze_count": 2, "stargaze_draw_normal": 1}}
+      ],
+      [
+        {"id": "zg2a", "name": "观星标记", "effect": "stargaze_extra_mark", "value": 1},
+        {"id": "zg2b", "name": "勤学苦修", "effect": "stargaze_threshold", "value": 60}
+      ],
+      [
+        {"id": "zg3a", "name": "八卦阵·烈", "effect": "bagua_chance", "value": 45},
+        {"id": "zg3b", "name": "两仪阵", "effect": "bagua_two_triggers", "value": 1}
+      ],
+      [
+        {"id": "zg4a", "name": "星览扩充", "effect": "stargaze_count_plus", "value": 1},
+        {"id": "zg4b", "name": "窥敌", "effect": "reveal_opponent_draw", "value": 1}
+      ],
+      [
+        {"id": "zg5a", "name": "卧龙·蓄势", "effect": "wolong_economy", "value": 1},
+        {"id": "zg5b", "name": "卧龙出山", "effect": "wolong_field", "value": 1}
+      ],
+      [
+        {"id": "zg6a", "name": "七星灯", "effect": "qi_xing_revive", "value": 77},
+        {"id": "zg6b", "name": "空城计", "effect": "kong_cheng_guard", "value": 1}
+      ]
+    ]
+  },
+  "general_talent_map": {
+    "guan_yu": "power",
+    "zhang_fei": "power",
+    "zhao_yun": "power",
+    "zhuge_liang": "zhuge",
+    "cao_cao": "shield",
+    "xia_hou_dun": "power",
+    "si_ma_yi": "power",
+    "zhou_yu": "draw",
+    "sun_quan": "heal",
+    "lv_bu": "power",
+    "liu_bei": "shield",
+    "ma_chao": "power",
+    "huang_zhong": "power",
+    "pang_tong": "power",
+    "fa_zheng": "power",
+    "wei_yan": "power",
+    "zhang_liao": "power",
+    "xu_huang": "power",
+    "xu_chu": "power",
+    "guo_jia": "power",
+    "xun_yu": "power",
+    "jia_xu": "power",
+    "lu_meng": "power",
+    "gan_ning": "power",
+    "tai_shi_ci": "power",
+    "lu_xun": "draw",
+    "lu_su": "power",
+    "sun_shang_xiang": "power",
+    "yuan_shao": "power",
+    "yan_liang": "power",
+    "shang_yang": "draw",
+    "bai_qi": "power",
+    "lian_po": "shield",
+    "qin_qiong": "power",
+    "yu_chi_gong": "shield",
+    "li_jing": "draw",
+    "lin_xiang_ru": "draw",
+    "chang_sun_wuji": "draw"
+  }
+}

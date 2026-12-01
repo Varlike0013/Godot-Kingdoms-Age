@@ -3,23 +3,36 @@ class_name ThreeKingdomsGameUI
 
 const CARD_DB_PATH: String = "res://data/cards.json"
 const CAMPAIGN_PATH: String = "res://data/campaign.json"
+const CAMPAIGN_MAPS_PATH: String = "res://data/campaign_maps.json"
 const RUN_STARTS_PATH: String = "res://data/run_starts.json"
+const PROGRESSION_PATH: String = "res://data/progression.json"
 const PROFILE_PATH: String = "user://sanguo_profile.json"
 const PVP_SEED: int = 20261130
 const DECK_SLOTS: int = 3
 
 var card_db: Dictionary = {}
 var missions: Array = []
+var campaign_maps: Array = []
 var run_starts: Array = []
 var profile: Dictionary = {"completed": [], "decks": [], "active_deck": 0, "active_run": {}, "completed_runs": []}
 var deck_validator: DeckValidator = DeckValidator.new()
+var progression: Progression = null
 
 var engine: BattleEngine = null
 var ai: AiController = null
 var network: NetworkSession = null
 var deck_builder: DeckBuilderPanel = null
 var run_setup_panel: RunSetupPanel = null
+var lord_select_panel: LordSelectPanel = null
 var reward_panel: RewardPanel = null
+var meta_panel: MetaProgressPanel = null
+var map_panel: CampaignMapPanel = null
+var stargaze_panel: StargazePanel = null
+var battle_settled: bool = false
+var pending_run_deck_data: Dictionary = {}
+var pending_run_mission: Dictionary = {}
+var pending_run_node: Dictionary = {}
+var pending_run_map: Dictionary = {}
 
 var mode: String = ""
 var current_mission: Dictionary = {}
@@ -27,7 +40,7 @@ var local_battle_pid: int = 0
 var pending_pvp: bool = false
 var pending_network_commands: Array = []
 var pvp_decks: Dictionary = {}
-var pvp_local_deck: Array = []
+var pvp_local_deck: Dictionary = {}
 var selected_hand_index: int = -1
 var target_mode: bool = false
 var blocking_lane: int = -1
@@ -39,6 +52,7 @@ var status_label: Label
 var hint_label: Label
 var mission_box: VBoxContainer
 var deck_button: Button
+var meta_button: Button
 var hand_box: HBoxContainer
 var log_label: RichTextLabel
 var end_turn_button: Button
@@ -68,9 +82,15 @@ func _load_data() -> void:
 	var campaigns: Variant = _read_json(CAMPAIGN_PATH)
 	if campaigns is Array:
 		missions = campaigns
+	var maps: Variant = _read_json(CAMPAIGN_MAPS_PATH)
+	if maps is Array:
+		campaign_maps = maps
 	var starts: Variant = _read_json(RUN_STARTS_PATH)
 	if starts is Array:
 		run_starts = starts
+	var progression_data: Variant = _read_json(PROGRESSION_PATH)
+	if progression_data is Dictionary:
+		progression = Progression.new(progression_data, card_db)
 
 	if FileAccess.file_exists(PROFILE_PATH):
 		var saved: Variant = _read_json(PROFILE_PATH)
@@ -80,18 +100,25 @@ func _load_data() -> void:
 		profile["completed"] = []
 	if not profile.has("decks") or not profile["decks"] is Array or profile["decks"].is_empty():
 		profile["decks"] = []
+		var starter_cards: Array = deck_validator.make_starter_deck(card_db)
 		var starter: Dictionary = {
 			"name": "默认编队",
-			"cards": deck_validator.make_starter_deck(card_db)
+			"cards": starter_cards,
+			"lords": deck_validator.suggest_lords(card_db, starter_cards)
 		}
 		for i in range(DECK_SLOTS):
 			profile["decks"].append(starter.duplicate(true))
 	if profile["decks"].size() < DECK_SLOTS:
 		for i in range(profile["decks"].size(), DECK_SLOTS):
+			var cards: Array = deck_validator.make_starter_deck(card_db)
 			profile["decks"].append({
 				"name": "编队%d" % (i + 1),
-				"cards": deck_validator.make_starter_deck(card_db)
+				"cards": cards,
+				"lords": deck_validator.suggest_lords(card_db, cards)
 			})
+	for deck_data in profile["decks"]:
+		if deck_data is Dictionary and not deck_data.has("lords"):
+			deck_data["lords"] = deck_validator.suggest_lords(card_db, deck_data.get("cards", []))
 	if not profile.has("active_deck"):
 		profile["active_deck"] = 0
 	profile["active_deck"] = clamp(int(profile["active_deck"]), 0, DECK_SLOTS - 1)
@@ -99,6 +126,17 @@ func _load_data() -> void:
 		profile["active_run"] = {"run_id": "", "stage": 0, "deck": [], "name": ""}
 	if not profile.has("completed_runs") or not profile["completed_runs"] is Array:
 		profile["completed_runs"] = []
+	if not profile.has("unlocked_campaigns") or not profile["unlocked_campaigns"] is Array:
+		profile["unlocked_campaigns"] = ["east_wind"]
+	if not profile.has("achievements") or not profile["achievements"] is Dictionary:
+		profile["achievements"] = {}
+	if not profile.has("stats") or not profile["stats"] is Dictionary:
+		profile["stats"] = {
+			"battles_won": 0, "battles_lost": 0, "pvp_played": 0,
+			"nodes_cleared": 0, "rewards_taken": 0, "cards_added": 0
+		}
+	if progression != null:
+		progression.ensure_profile(profile)
 	_save_profile()
 
 
@@ -169,6 +207,10 @@ func _build_ui() -> void:
 	deck_button.text = "卡组编队"
 	deck_button.pressed.connect(_on_open_deck_builder)
 	mission_outer.add_child(deck_button)
+	meta_button = Button.new()
+	meta_button.text = "局外养成 · 蓝晶/紫晶/黄晶"
+	meta_button.pressed.connect(_open_meta_panel)
+	mission_outer.add_child(meta_button)
 	top_row.add_child(mission_panel)
 
 	var top_spacer: Control = Control.new()
@@ -331,12 +373,27 @@ func _show_main_menu() -> void:
 		if str(mission.get("type", "single")) == "single":
 			single_total += 1
 	var intro: Label = Label.new()
-	intro.text = "单关卡战役：%d/%d 已完成" % [profile["completed"].size(), single_total]
+	intro.text = "单关卡 %d/%d · 蓝晶 %d / 紫晶 %d / 黄晶 %d\n战绩 %d胜 %d负 · 节点 %d · 奖励 %d · 成就 %d" % [
+		profile["completed"].size(), single_total,
+		profile.get("blue_crystals", 0), profile.get("purple_crystals", 0), profile.get("yellow_crystals", 0),
+		profile["stats"].get("battles_won", 0), profile["stats"].get("battles_lost", 0),
+		profile["stats"].get("nodes_cleared", 0), profile["stats"].get("rewards_taken", 0),
+		profile["achievements"].size()
+	]
 	mission_box.add_child(intro)
+
+	for mission in missions:
+		if str(mission.get("type", "")) != "tutorial":
+			continue
+		var tutorial_button: Button = Button.new()
+		tutorial_button.text = "教学关：%s" % mission.get("name", "教学")
+		tutorial_button.tooltip_text = str(mission.get("desc", ""))
+		tutorial_button.pressed.connect(_on_tutorial_pressed.bind(mission))
+		mission_box.add_child(tutorial_button)
 
 	var pvp_info: Label = Label.new()
 	pvp_info.text = "PvP 编队：%s\n%s" % [
-		_active_deck_name(), deck_validator.deck_summary(_get_active_deck(), card_db)
+		_active_deck_name(), deck_validator.deck_summary(_get_active_deck(), card_db, _get_active_lords())
 	]
 	pvp_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mission_box.add_child(pvp_info)
@@ -359,40 +416,64 @@ func _show_main_menu() -> void:
 		mission_box.add_child(button)
 
 	var run_title: Label = Label.new()
-	run_title.text = "— 连续战役（选择初始卡组，逐关成长）—"
+	run_title.text = "— 战役地图（普通 / 精英 / 奖励 / Boss）—"
 	mission_box.add_child(run_title)
 	var run_info: Label = Label.new()
 	run_info.text = _run_progress_text()
 	run_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mission_box.add_child(run_info)
-	for mission in missions:
-		if str(mission.get("type", "")) != "run":
-			continue
+	for map_data in campaign_maps:
+		var map_id: String = str(map_data.get("id", ""))
+		var unlocked: bool = profile["unlocked_campaigns"].has(map_id)
 		var button: Button = Button.new()
-		var state: Dictionary = _run_stage_state(mission)
-		button.text = "%s %s · 难度：%s" % [
-			state["mark"], mission.get("name", "未命名关卡"),
-			_difficulty_label(str(mission.get("difficulty", "normal")))
+		button.text = "%s · %s · %s" % [
+			"已解锁" if unlocked else "未解锁",
+			map_data.get("theme", ""), map_data.get("name", "未命名战役")
 		]
-		button.tooltip_text = str(mission.get("desc", "")) + "\n" + str(run_info.text)
-		button.disabled = not bool(state["enabled"])
-		button.pressed.connect(_on_mission_pressed.bind(mission))
+		button.tooltip_text = str(map_data.get("desc", ""))
+		button.disabled = not unlocked
+		button.pressed.connect(_open_campaign_map.bind(map_data))
 		mission_box.add_child(button)
+
+
+func _on_tutorial_pressed(mission: Dictionary) -> void:
+	var lord_id: String = str(mission.get("player_leader", ""))
+	var effects: Dictionary = {}
+	if progression != null:
+		effects = progression.effects_from_nodes(lord_id, mission.get("tutorial_talents", []))
+	var meta_override: Dictionary = {
+		"general_levels": {lord_id: int(mission.get("player_lord_level", 1))},
+		"hp_bonus": 0,
+		"shield_bonus": 0,
+		"mana_bonus": 0,
+		"talent_effects": effects
+	}
+	var levels: Dictionary = {
+		lord_id: int(mission.get("player_lord_level", 1)),
+		str(mission.get("enemy_leader", "")): int(mission.get("enemy_lord_level", 0))
+	}
+	var lords: Array = [lord_id]
+	_start_campaign(
+		mission, mission.get("player_deck", []), lords, levels, meta_override
+	)
 
 
 func _on_mission_pressed(mission: Dictionary) -> void:
 	if str(mission.get("type", "single")) == "run":
 		_on_run_stage_pressed(mission)
 		return
-	_start_campaign(mission, mission.get("player_deck", []))
+	var default_lords: Array = []
+	if str(mission.get("player_leader", "")) != "":
+		default_lords.append(str(mission.get("player_leader", "")))
+	_start_campaign(mission, mission.get("player_deck", []), default_lords)
 
 
 func _active_deck_data() -> Dictionary:
 	if profile["decks"].is_empty():
-		return {"name": "编队1", "cards": []}
+		return {"name": "编队1", "cards": [], "lords": []}
 	var index: int = clamp(int(profile["active_deck"]), 0, profile["decks"].size() - 1)
 	var data: Variant = profile["decks"][index]
-	return data if data is Dictionary else {"name": "编队%d" % (index + 1), "cards": []}
+	return data if data is Dictionary else {"name": "编队%d" % (index + 1), "cards": [], "lords": []}
 
 
 func _active_deck_name() -> String:
@@ -404,8 +485,18 @@ func _get_active_deck() -> Array:
 	return cards if cards is Array else []
 
 
+func _unlocked_card_ids() -> Array:
+	var unlocked: Variant = profile.get("unlocked_cards", [])
+	return unlocked if unlocked is Array else []
+
+
+func _get_active_lords() -> Array:
+	var lords: Variant = _active_deck_data().get("lords", [])
+	return lords if lords is Array else []
+
+
 func _active_deck_valid() -> bool:
-	return bool(deck_validator.validate(_get_active_deck(), card_db)["valid"])
+	return bool(deck_validator.validate(_get_active_deck(), card_db, _get_active_lords())["valid"])
 
 
 func _speed_name(value: String) -> String:
@@ -428,6 +519,139 @@ func _on_open_deck_builder() -> void:
 	_open_deck_builder(int(profile["active_deck"]))
 
 
+func _open_meta_panel() -> void:
+	if progression == null:
+		return
+	if meta_panel != null and is_instance_valid(meta_panel):
+		meta_panel.queue_free()
+	meta_panel = MetaProgressPanel.new()
+	meta_panel.name = "MetaProgress"
+	add_child(meta_panel)
+	meta_panel.setup(profile, card_db, progression)
+	meta_panel.profile_changed.connect(_on_profile_changed)
+
+
+func _on_profile_changed() -> void:
+	_save_profile()
+	_show_main_menu()
+
+
+func _open_campaign_map(map_data: Dictionary) -> void:
+	if map_panel != null and is_instance_valid(map_panel):
+		map_panel.queue_free()
+	map_panel = CampaignMapPanel.new()
+	map_panel.name = "CampaignMap"
+	add_child(map_panel)
+	map_panel.setup(map_data, profile["active_run"], missions, card_db)
+	map_panel.battle_node_selected.connect(_on_map_battle_node)
+	map_panel.reward_node_selected.connect(_on_map_reward_node)
+	map_panel.closed.connect(_on_map_panel_closed)
+
+
+func _on_map_panel_closed() -> void:
+	map_panel = null
+
+
+func _on_map_battle_node(mission: Dictionary) -> void:
+	var map_id: String = str(mission.get("run_id", ""))
+	if map_id.is_empty():
+		return
+	var active: Dictionary = profile["active_run"]
+	if str(active.get("map_id", "")) != map_id or (active.get("deck", []) as Array).is_empty():
+		pending_run_map = _map_by_id(map_id)
+		pending_run_node = _node_by_mission(mission)
+		_open_run_setup(map_id, mission)
+		return
+	_start_run_mission(mission)
+
+
+func _on_map_reward_node(node: Dictionary) -> void:
+	var rewards: Array = node.get("rewards", [])
+	if rewards.is_empty():
+		return
+	pending_run_node = node
+	_close_run_panels()
+	reward_panel = RewardPanel.new()
+	reward_panel.name = "RewardPanel"
+	add_child(reward_panel)
+	reward_panel.setup(rewards, card_db, profile["active_run"].get("deck", []))
+	reward_panel.reward_chosen.connect(_on_map_reward_chosen)
+
+
+func _on_map_reward_chosen(card_id: String) -> void:
+	var active: Dictionary = profile["active_run"]
+	var deck: Array = active.get("deck", [])
+	deck.append(card_id)
+	deck.append(card_id)
+	active["deck"] = deck
+	_add_stat("rewards_taken", 1)
+	_add_stat("cards_added", 2)
+	_advance_map_node(str(pending_run_node.get("id", "")))
+	_set_hint("奖励已加入：%s ×2" % card_db.get(card_id, {}).get("name", card_id))
+	pending_run_node.clear()
+	_save_profile()
+	_show_main_menu()
+
+
+func _map_by_id(map_id: String) -> Dictionary:
+	for map_data in campaign_maps:
+		if str(map_data.get("id", "")) == map_id:
+			return map_data
+	return {}
+
+
+func _node_by_mission(mission: Dictionary) -> Dictionary:
+	var map_id: String = str(mission.get("run_id", ""))
+	var map_data: Dictionary = _map_by_id(map_id)
+	for node in map_data.get("nodes", []):
+		if str(node.get("mission_id", "")) == str(mission.get("id", "")):
+			return node
+	return {}
+
+
+func _advance_map_node(node_id: String) -> void:
+	var active: Dictionary = profile["active_run"]
+	var map_data: Dictionary = _map_by_id(str(active.get("map_id", "")))
+	var cleared: Array = active.get("cleared_nodes", [])
+	if not cleared.has(node_id):
+		cleared.append(node_id)
+	active["cleared_nodes"] = cleared
+	_add_stat("nodes_cleared", 1)
+	for node in map_data.get("nodes", []):
+		if str(node.get("id", "")) == node_id:
+			var next_nodes: Array = node.get("next", [])
+			if next_nodes.is_empty():
+				var map_id: String = str(map_data.get("id", ""))
+				if not profile["completed_runs"].has(map_id):
+					profile["completed_runs"].append(map_id)
+				_unlock_next_campaign(map_id)
+				_unlock_achievement("map_clear_" + map_id)
+			else:
+				active["node_id"] = str(next_nodes[0])
+			break
+	profile["active_run"] = active
+	_save_profile()
+
+
+func _unlock_next_campaign(map_id: String) -> void:
+	for map_data in campaign_maps:
+		if str(map_data.get("unlocked_by", "")) == map_id:
+			var next_id: String = str(map_data.get("id", ""))
+			if not profile["unlocked_campaigns"].has(next_id):
+				profile["unlocked_campaigns"].append(next_id)
+				_set_hint("解锁新战役：%s" % map_data.get("name", next_id))
+
+
+func _unlock_achievement(id: String) -> void:
+	if id.is_empty() or profile["achievements"].has(id):
+		return
+	profile["achievements"][id] = true
+
+
+func _add_stat(key: String, amount: int) -> void:
+	profile["stats"][key] = int(profile["stats"].get(key, 0)) + amount
+
+
 func _open_deck_builder(slot_index: int) -> void:
 	if deck_builder != null and is_instance_valid(deck_builder):
 		deck_builder.queue_free()
@@ -435,7 +659,7 @@ func _open_deck_builder(slot_index: int) -> void:
 	deck_builder.name = "DeckBuilder"
 	add_child(deck_builder)
 	var slot_data: Dictionary = profile["decks"][clamp(slot_index, 0, profile["decks"].size() - 1)]
-	deck_builder.setup(card_db, slot_data, slot_index)
+	deck_builder.setup(card_db, slot_data, slot_index, _unlocked_card_ids())
 	deck_builder.deck_saved.connect(_on_deck_saved)
 
 
@@ -447,7 +671,7 @@ func _on_deck_saved(deck_data: Dictionary, slot_index: int) -> void:
 	_set_hint("编队已保存：%s" % deck_data.get("name", ""))
 
 
-func _start_campaign(mission: Dictionary, player_deck: Array) -> void:
+func _start_campaign(mission: Dictionary, player_deck: Array, lords: Array = [], lord_levels: Dictionary = {}, meta_override: Dictionary = {}) -> void:
 	current_mission = mission
 	mode = "campaign"
 	local_battle_pid = 0
@@ -456,6 +680,7 @@ func _start_campaign(mission: Dictionary, player_deck: Array) -> void:
 	blocking_lane = -1
 	is_busy = false
 	reward_pending = false
+	battle_settled = false
 	_disconnect_network()
 	_close_run_panels()
 
@@ -466,6 +691,9 @@ func _start_campaign(mission: Dictionary, player_deck: Array) -> void:
 			"name": str(mission.get("player_name", "我方")),
 			"faction": str(mission.get("player_faction", "群雄")),
 			"leader": str(mission.get("player_leader", "")),
+			"lords": lords.duplicate(),
+			"lord_levels": lord_levels.duplicate(),
+			"meta": meta_override if not meta_override.is_empty() else (progression.get_meta_config(profile, lords) if progression != null else {}),
 			"deck_ids": player_deck.duplicate(),
 			"hp": int(mission.get("player_hp", BattleEngine.DEFAULT_NEXUS_HP))
 		},
@@ -473,6 +701,8 @@ func _start_campaign(mission: Dictionary, player_deck: Array) -> void:
 			"name": str(mission.get("enemy_name", "敌方")),
 			"faction": str(mission.get("enemy_faction", "群雄")),
 			"leader": str(mission.get("enemy_leader", "")),
+			"lords": [str(mission.get("enemy_leader", ""))] if str(mission.get("enemy_leader", "")) != "" else [],
+			"lord_levels": {str(mission.get("enemy_leader", "")): int(mission.get("enemy_lord_level", 1))},
 			"deck_ids": mission.get("enemy_deck", []),
 			"hp": int(mission.get("enemy_hp", BattleEngine.DEFAULT_NEXUS_HP))
 		}
@@ -501,10 +731,23 @@ func _run_progress_text() -> String:
 	if run_id.is_empty():
 		return "尚未开始连续战役；从第一关选择初始卡组。"
 	var deck: Array = profile["active_run"].get("deck", [])
-	return "当前「%s」第 %d/%d 关 · 卡组 %d 张 · %s" % [
-		run_id, int(profile["active_run"].get("stage", 1)), _run_total(run_id),
-		deck.size(), str(profile["active_run"].get("name", ""))
+	var lord_name: String = str(card_db.get(str(profile["active_run"].get("lord", "")), {}).get("name", "未选择"))
+	var map_data: Dictionary = _map_by_id(run_id)
+	var node_id: String = str(profile["active_run"].get("node_id", map_data.get("start_node", "")))
+	var node: Dictionary = _node_by_id(map_data, node_id)
+	var cleared: Array = profile["active_run"].get("cleared_nodes", [])
+	return "当前「%s」节点：%s · 已通过 %d/%d · 卡组 %d 张 · 主公：%s Lv.%d" % [
+		map_data.get("name", run_id), node.get("type", "normal"), cleared.size(),
+		(map_data.get("nodes", []) as Array).size(), deck.size(), lord_name,
+		int(profile["active_run"].get("lord_level", 1))
 	]
+
+
+func _node_by_id(map_data: Dictionary, node_id: String) -> Dictionary:
+	for node in map_data.get("nodes", []):
+		if str(node.get("id", "")) == node_id:
+			return node
+	return {}
 
 
 func _run_stage_state(mission: Dictionary) -> Dictionary:
@@ -524,19 +767,17 @@ func _run_stage_state(mission: Dictionary) -> Dictionary:
 
 
 func _on_run_stage_pressed(mission: Dictionary) -> void:
-	var run_id: String = str(mission.get("run_id", ""))
-	var stage: int = int(mission.get("run_index", 1))
+	_on_map_battle_node(mission)
+
+
+func _start_run_mission(mission: Dictionary) -> void:
 	var active: Dictionary = profile["active_run"]
-	if str(active.get("run_id", "")) != run_id or (active.get("deck", []) as Array).is_empty():
-		if stage == 1:
-			_open_run_setup(run_id, mission)
-		else:
-			_set_hint("请先从第一关选择初始卡组")
-		return
-	if int(active.get("stage", 1)) != stage:
-		_set_hint("当前可挑战第 %d 关" % int(active.get("stage", 1)))
-		return
-	_start_campaign(mission, active.get("deck", []))
+	var lord_id: String = str(active.get("lord", ""))
+	var lord_level: int = clamp(int(active.get("lord_level", 1)), 1, DeckValidator.MAX_LORD_LEVEL)
+	var levels: Dictionary = {}
+	if lord_id != "":
+		levels[lord_id] = lord_level
+	_start_campaign(mission, active.get("deck", []), [lord_id] if lord_id != "" else [], levels)
 
 
 func _open_run_setup(run_id: String, mission: Dictionary) -> void:
@@ -549,26 +790,58 @@ func _open_run_setup(run_id: String, mission: Dictionary) -> void:
 
 
 func _on_initial_deck_chosen(deck_data: Dictionary, mission: Dictionary) -> void:
+	pending_run_deck_data = deck_data.duplicate(true)
+	pending_run_mission = mission.duplicate(true)
+	_close_run_panels()
+	lord_select_panel = LordSelectPanel.new()
+	lord_select_panel.name = "LordSelect"
+	add_child(lord_select_panel)
+	lord_select_panel.setup(deck_data.get("cards", []), card_db, deck_validator)
+	lord_select_panel.lord_chosen.connect(_on_lord_chosen)
+
+
+func _on_lord_chosen(lord_id: String) -> void:
+	if pending_run_deck_data.is_empty() or pending_run_mission.is_empty():
+		return
+	var deck: Array = (pending_run_deck_data.get("cards", []) as Array).duplicate()
+	if not deck.has(lord_id):
+		deck.append(lord_id)
 	profile["active_run"] = {
-		"run_id": str(mission.get("run_id", "")),
-		"stage": int(mission.get("run_index", 1)),
-		"name": str(deck_data.get("name", "初始卡组")),
-		"deck": (deck_data.get("cards", []) as Array).duplicate()
+		"run_id": str(pending_run_mission.get("run_id", "")),
+		"map_id": str(pending_run_mission.get("run_id", "")),
+		"node_id": str(pending_run_node.get("id", pending_run_map.get("start_node", ""))),
+		"cleared_nodes": [],
+		"stage": int(pending_run_mission.get("run_index", 1)),
+		"name": str(pending_run_deck_data.get("name", "初始卡组")),
+		"deck": deck,
+		"lord": lord_id,
+		"lord_level": 1
 	}
-	var run_id: String = str(mission.get("run_id", ""))
+	var run_id: String = str(pending_run_mission.get("run_id", ""))
 	profile["completed_runs"].erase(run_id)
 	_save_profile()
-	_set_hint("已选择初始卡组：%s" % deck_data.get("name", ""))
-	_start_campaign(mission, profile["active_run"]["deck"])
+	_set_hint("已选择主公：%s（等级 1）" % card_db.get(lord_id, {}).get("name", lord_id))
+	var mission: Dictionary = pending_run_mission.duplicate(true)
+	pending_run_deck_data.clear()
+	pending_run_mission.clear()
+	pending_run_node.clear()
+	pending_run_map.clear()
+	_start_campaign(mission, deck, [lord_id], {lord_id: 1})
 
 
 func _close_run_panels() -> void:
 	if run_setup_panel != null and is_instance_valid(run_setup_panel):
 		run_setup_panel.queue_free()
 	run_setup_panel = null
+	if lord_select_panel != null and is_instance_valid(lord_select_panel):
+		lord_select_panel.queue_free()
+	lord_select_panel = null
 	if reward_panel != null and is_instance_valid(reward_panel):
 		reward_panel.queue_free()
 	reward_panel = null
+	if stargaze_panel != null and is_instance_valid(stargaze_panel):
+		stargaze_panel.queue_free()
+	stargaze_panel = null
 
 
 func _on_reward_chosen(card_id: String) -> void:
@@ -577,18 +850,17 @@ func _on_reward_chosen(card_id: String) -> void:
 	deck.append(card_id)
 	deck.append(card_id)
 	active["deck"] = deck
-	var run_id: String = str(active.get("run_id", ""))
-	var stage: int = int(active.get("stage", 1))
-	var total: int = int(current_mission.get("run_total", _run_total(run_id)))
-	if stage >= total:
-		if not profile["completed_runs"].has(run_id):
-			profile["completed_runs"].append(run_id)
-		active["stage"] = total + 1
-		_set_hint("连续战役完成！最终卡组已保存。")
-	else:
-		active["stage"] = stage + 1
-		_set_hint("已获得 %s ×2，第 %d 关已解锁。" % [card_db.get(card_id, {}).get("name", card_id), stage + 1])
 	profile["active_run"] = active
+	_add_stat("rewards_taken", 1)
+	_add_stat("cards_added", 2)
+	var node_id: String = str(active.get("node_id", ""))
+	_advance_map_node(node_id)
+	active = profile["active_run"]
+	active["lord_level"] = min((active.get("cleared_nodes", []) as Array).size() + 1, DeckValidator.MAX_LORD_LEVEL)
+	profile["active_run"] = active
+	_set_hint("已获得 %s ×2，主公升至 Lv.%d。" % [
+		card_db.get(card_id, {}).get("name", card_id), int(active["lord_level"])
+	])
 	reward_pending = false
 	_save_profile()
 	_show_main_menu()
@@ -620,7 +892,11 @@ func _prepare_pvp() -> bool:
 	mode = "pvp"
 	pending_pvp = true
 	pvp_decks.clear()
-	pvp_local_deck = _get_active_deck().duplicate()
+	pvp_local_deck = {
+		"cards": _get_active_deck().duplicate(),
+		"lords": _get_active_lords().duplicate(),
+		"meta": progression.get_meta_config(profile, _get_active_lords()) if progression != null else {}
+	}
 	selected_hand_index = -1
 	target_mode = false
 	blocking_lane = -1
@@ -656,15 +932,15 @@ func _on_join_pressed() -> void:
 func _on_network_connected(battle_pid: int) -> void:
 	local_battle_pid = battle_pid
 	net_status_label.text = "已连接，你的势力编号：%d（等待双方卡组）" % (battle_pid + 1)
-	pvp_decks[battle_pid] = pvp_local_deck.duplicate()
+	pvp_decks[battle_pid] = pvp_local_deck.duplicate(true)
 	network.send_deck(pvp_local_deck)
 
 
-func _on_network_deck_received(sender_pid: int, deck_ids: Array) -> void:
+func _on_network_deck_received(sender_pid: int, deck_data: Dictionary) -> void:
 	if mode != "pvp" or not pending_pvp:
 		return
 	var sender_battle_pid: int = 0 if sender_pid == 1 else 1
-	pvp_decks[sender_battle_pid] = deck_ids.duplicate()
+	pvp_decks[sender_battle_pid] = deck_data.duplicate(true)
 	net_status_label.text = "已收到双方卡组，准备开局…"
 	_begin_pvp_match()
 
@@ -694,14 +970,25 @@ func _begin_pvp_match() -> void:
 	target_mode = false
 	blocking_lane = -1
 	is_busy = false
+	battle_settled = false
 	ai = null
-	var deck0: Array = pvp_decks.get(0, [])
-	var deck1: Array = pvp_decks.get(1, [])
+	var data0: Dictionary = pvp_decks.get(0, {})
+	var data1: Dictionary = pvp_decks.get(1, {})
+	var cards0: Array = data0.get("cards", [])
+	var cards1: Array = data1.get("cards", [])
+	var lords0: Array = data0.get("lords", [])
+	var lords1: Array = data1.get("lords", [])
+	var levels0: Dictionary = {}
+	var levels1: Dictionary = {}
+	for id in lords0:
+		levels0[str(id)] = 1
+	for id in lords1:
+		levels1[str(id)] = 1
 	engine = BattleEngine.new(card_db, PVP_SEED)
 	_connect_engine()
 	engine.setup([
-		{"name": "玩家一", "deck_ids": deck0.duplicate(), "hp": 22},
-		{"name": "玩家二", "deck_ids": deck1.duplicate(), "hp": 22}
+		{"name": "玩家一", "deck_ids": cards0.duplicate(), "lords": lords0.duplicate(), "lord_levels": levels0, "meta": data0.get("meta", {}), "hp": 22},
+		{"name": "玩家二", "deck_ids": cards1.duplicate(), "lords": lords1.duplicate(), "lord_levels": levels1, "meta": data1.get("meta", {}), "hp": 22}
 	])
 	for cmd in pending_network_commands:
 		engine.apply_command(cmd)
@@ -721,6 +1008,8 @@ func _on_engine_state_changed() -> void:
 	_refresh_all()
 	if engine == null:
 		return
+	if engine.winner != -1 and not battle_settled:
+		_settle_current_battle()
 	if mode == "campaign" and engine.winner == 0 and not reward_pending:
 		if str(current_mission.get("type", "single")) == "run":
 			reward_pending = true
@@ -732,14 +1021,54 @@ func _on_engine_state_changed() -> void:
 				_save_profile()
 				_show_main_menu()
 				_set_hint("战役胜利！已记录进度")
+	if engine.phase == "stargaze" and engine.winner == -1 and _is_local_stargaze():
+		_open_stargaze_panel()
+		return
 	if mode == "campaign" and ai != null and engine.winner == -1 and engine.current_player == ai.pid and not is_busy:
 		is_busy = true
 		if engine.phase == "block":
 			_run_ai_block()
 		elif engine.phase == "respond":
 			_run_ai_respond()
+		elif engine.phase == "stargaze":
+			_run_ai_stargaze()
 		else:
 			_run_ai_turn()
+
+
+func _settle_current_battle() -> void:
+	if progression == null or engine == null or engine.winner == -1:
+		return
+	battle_settled = true
+	var mode_key: String = "single"
+	if mode == "pvp":
+		mode_key = "pvp"
+	elif str(current_mission.get("type", "single")) == "run":
+		mode_key = "run"
+	var result: int = 1
+	if mode == "pvp":
+		if int(engine.winner) == int(local_battle_pid):
+			result = 0
+		elif int(engine.winner) == -2:
+			result = -2
+	else:
+		result = 0 if int(engine.winner) == 0 else 1
+	var granted: Dictionary = progression.settle_battle(
+		profile, mode_key, result, str(current_mission.get("id", ""))
+	)
+	if mode_key == "pvp":
+		_add_stat("pvp_played", 1)
+	if result == 0:
+		_add_stat("battles_won", 1)
+		_unlock_achievement("first_win")
+		if mode_key == "pvp":
+			_unlock_achievement("pvp_first_win")
+	else:
+		_add_stat("battles_lost", 1)
+	_save_profile()
+	_set_hint("结算获得：蓝晶 %d / 紫晶 %d / 黄晶 %d" % [
+		granted.get("blue", 0), granted.get("purple", 0), granted.get("yellow", 0)
+	])
 
 
 func _on_engine_logged(message: String) -> void:
@@ -784,6 +1113,14 @@ func _run_ai_respond() -> void:
 	_refresh_all()
 
 
+func _run_ai_stargaze() -> void:
+	await get_tree().create_timer(0.35).timeout
+	if ai != null and engine != null and engine.winner == -1 and engine.phase == "stargaze" and engine.current_player == ai.pid:
+		ai.respond_to_stargaze()
+	is_busy = false
+	_refresh_all()
+
+
 func _is_local_turn() -> bool:
 	if engine == null or engine.winner != -1 or is_busy or engine.phase != "action":
 		return false
@@ -804,6 +1141,28 @@ func _is_local_respond() -> bool:
 	if engine == null or engine.winner != -1 or is_busy or engine.phase != "respond":
 		return false
 	return engine.current_player == local_battle_pid
+
+
+func _is_local_stargaze() -> bool:
+	if engine == null or engine.winner != -1 or is_busy or engine.phase != "stargaze":
+		return false
+	return engine.current_player == local_battle_pid
+
+
+func _open_stargaze_panel() -> void:
+	if stargaze_panel != null and is_instance_valid(stargaze_panel):
+		stargaze_panel.queue_free()
+	var state: Dictionary = engine.get_state(local_battle_pid)
+	stargaze_panel = StargazePanel.new()
+	stargaze_panel.name = "StargazePanel"
+	add_child(stargaze_panel)
+	stargaze_panel.setup(state["pending_stargaze"], card_db)
+	stargaze_panel.stargaze_chosen.connect(_on_stargaze_chosen)
+
+
+func _on_stargaze_chosen(index: int) -> void:
+	_submit_command({"type": "choose_stargaze", "pid": local_battle_pid, "index": index})
+	stargaze_panel = null
 
 
 func _selected_card() -> Dictionary:
@@ -982,7 +1341,14 @@ func _back_to_menu() -> void:
 		deck_builder.queue_free()
 		deck_builder = null
 	_close_run_panels()
+	if meta_panel != null and is_instance_valid(meta_panel):
+		meta_panel.queue_free()
+		meta_panel = null
+	if map_panel != null and is_instance_valid(map_panel):
+		map_panel.queue_free()
+		map_panel = null
 	reward_pending = false
+	battle_settled = false
 	engine = null
 	ai = null
 	mode = ""
@@ -1005,7 +1371,10 @@ func _refresh_all() -> void:
 	_refresh_lanes()
 	_refresh_hand()
 	_refresh_log()
-	if engine != null and engine.phase == "respond":
+	if engine != null and engine.phase == "stargaze":
+		end_turn_button.text = "观星选择中"
+		end_turn_button.disabled = true
+	elif engine != null and engine.phase == "respond":
 		end_turn_button.text = "跳过响应"
 		end_turn_button.disabled = not _is_local_respond()
 	elif engine != null and engine.phase == "block":
@@ -1035,6 +1404,8 @@ func _refresh_status() -> void:
 		phase_text = "选择阻挡者"
 	elif phase_text == "respond":
 		phase_text = "法术响应"
+	elif phase_text == "stargaze":
+		phase_text = "观星"
 	elif phase_text == "action":
 		phase_text = "出牌"
 	elif phase_text == "over":
@@ -1044,8 +1415,18 @@ func _refresh_status() -> void:
 		pending_text = " · 待阻挡路线：%s" % _format_pending_lanes(state["pending_attacks"])
 	elif phase_text == "法术响应":
 		pending_text = " · 待响应：%s" % str(state["pending_spell"].get("card", {}).get("name", "法术"))
-	status_label.text = "第%d回合 · 行动方：%s · 阶段：%s%s · 结果：%s" % [
-		state["round"], active_name, phase_text, pending_text, result
+	elif phase_text == "观星":
+		pending_text = " · 待选 %d 张" % (state["pending_stargaze"] as Array).size()
+	var revealed: Dictionary = state["players"][str(local_battle_pid)].get("revealed_opponent_card", {})
+	if not revealed.is_empty():
+		pending_text += " · 窥敌：%s" % revealed.get("name", "未知")
+	var lord_text: String = ""
+	for lord in state["players"][str(local_battle_pid)]["lords"]:
+		lord_text += "%s Lv.%d/%d点 " % [
+			lord.get("name", ""), lord.get("level", 1), lord.get("skill_points", 0)
+		]
+	status_label.text = "第%d回合 · 行动方：%s · 阶段：%s%s · 我方主公：%s· 结果：%s" % [
+		state["round"], active_name, phase_text, pending_text, lord_text.strip_edges(), result
 	]
 
 

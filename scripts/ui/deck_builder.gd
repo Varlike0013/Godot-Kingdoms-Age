@@ -5,10 +5,12 @@ signal deck_saved(deck_data: Dictionary, slot_index: int)
 
 var card_db: Dictionary = {}
 var deck_ids: Array = []
+var lord_ids: Array = []
 var deck_name: String = "编队1"
 var slot_index: int = 0
 var filter: String = "全部"
 var validator: DeckValidator = DeckValidator.new()
+var unlocked_ids: Array = []
 
 var name_line: LineEdit
 var summary_label: Label
@@ -18,14 +20,19 @@ var collection_box: VBoxContainer
 var deck_box: VBoxContainer
 
 
-func setup(db: Dictionary, deck_data: Dictionary, target_slot: int) -> void:
+func setup(db: Dictionary, deck_data: Dictionary, target_slot: int, unlocked: Array = []) -> void:
 	card_db = db
 	slot_index = target_slot
+	unlocked_ids = unlocked.duplicate()
 	if not deck_data.is_empty():
 		deck_ids = deck_data.get("cards", []).duplicate()
 		deck_name = str(deck_data.get("name", "编队%d" % (target_slot + 1)))
+		var saved_lords: Variant = deck_data.get("lords", [])
+		lord_ids = saved_lords.duplicate() if saved_lords is Array else []
 	if deck_ids.is_empty():
 		deck_ids = validator.make_starter_deck(card_db)
+	if lord_ids.is_empty():
+		lord_ids = validator.suggest_lords(card_db, deck_ids)
 	_build_ui()
 	_refresh()
 
@@ -163,8 +170,8 @@ func _set_filter(value: String) -> void:
 func _refresh() -> void:
 	if card_db.is_empty():
 		return
-	var report: Dictionary = validator.validate(deck_ids, card_db)
-	summary_label.text = validator.deck_summary(deck_ids, card_db)
+	var report: Dictionary = validator.validate(deck_ids, card_db, lord_ids)
+	summary_label.text = validator.deck_summary(deck_ids, card_db, lord_ids)
 	var errors: Array = report["errors"]
 	if errors.is_empty():
 		error_label.text = "校验通过，可以保存。"
@@ -183,6 +190,8 @@ func _refresh() -> void:
 	)
 	for id in ids:
 		var card: Dictionary = card_db[id]
+		if not unlocked_ids.is_empty() and not unlocked_ids.has(str(id)):
+			continue
 		if filter != "全部" and str(card.get("faction", "")) != filter:
 			continue
 		var count: int = deck_ids.count(str(id))
@@ -195,7 +204,7 @@ func _refresh() -> void:
 			stat = "装备 +%d/+%d" % [card.get("attack_bonus", 0), card.get("health_bonus", 0)]
 		button.text = "%s [%d] %s %s · 已放入 %d/%d%s" % [
 			card.get("name", id), card.get("cost", 0), card.get("faction", ""), stat,
-			count, DeckValidator.MAX_COPIES, " · 主公" if bool(card.get("leader", false)) else ""
+			count, DeckValidator.MAX_COPIES, " · 主公" if lord_ids.has(str(id)) else ""
 		]
 		button.tooltip_text = str(card.get("text", ""))
 		button.pressed.connect(_add_card.bind(str(id)))
@@ -210,10 +219,19 @@ func _refresh() -> void:
 		seen.append(key)
 		var count: int = deck_ids.count(key)
 		var card: Dictionary = card_db.get(key, {})
-		var button: Button = Button.new()
-		button.text = "%s ×%d  [点击移除]" % [card.get("name", key), count]
-		button.pressed.connect(_remove_card.bind(key))
-		deck_box.add_child(button)
+		var row: HBoxContainer = HBoxContainer.new()
+		var remove_button: Button = Button.new()
+		remove_button.text = "%s ×%d  [移除]" % [card.get("name", key), count]
+		remove_button.pressed.connect(_remove_card.bind(key))
+		row.add_child(remove_button)
+		if validator.is_general(card):
+			var lord_button: Button = Button.new()
+			lord_button.text = "取消主公" if lord_ids.has(key) else "设为主公"
+			lord_button.disabled = not lord_ids.has(key) and lord_ids.size() >= DeckValidator.MAX_LORDS
+			lord_button.pressed.connect(_toggle_lord.bind(key))
+			row.add_child(lord_button)
+		deck_box.add_child(row)
+
 
 
 func _add_card(id: String) -> void:
@@ -235,11 +253,6 @@ func _add_card(id: String) -> void:
 	if factions.size() > DeckValidator.MAX_FACTIONS:
 		hint_label.text = "卡组最多 %d 个势力" % DeckValidator.MAX_FACTIONS
 		return
-	if bool(card.get("leader", false)):
-		for existing in deck_ids:
-			if bool(card_db.get(existing, {}).get("leader", false)) and str(existing) != id:
-				hint_label.text = "卡组只能包含 1 种主公卡"
-				return
 	deck_ids.append(id)
 	hint_label.text = "已加入：%s" % card.get("name", id)
 	_refresh()
@@ -247,18 +260,46 @@ func _add_card(id: String) -> void:
 
 func _remove_card(id: String) -> void:
 	deck_ids.remove_at(deck_ids.find(id))
+	if deck_ids.count(id) == 0:
+		lord_ids.erase(id)
 	hint_label.text = "已移除一张：%s" % card_db.get(id, {}).get("name", id)
 	_refresh()
 
 
+func _toggle_lord(id: String) -> void:
+	if lord_ids.has(id):
+		lord_ids.erase(id)
+		hint_label.text = "已取消主公：%s" % card_db.get(id, {}).get("name", id)
+	elif lord_ids.size() < DeckValidator.MAX_LORDS:
+		lord_ids.append(id)
+		hint_label.text = "已设为主公：%s" % card_db.get(id, {}).get("name", id)
+	else:
+		hint_label.text = "最多选择 %d 名主公" % DeckValidator.MAX_LORDS
+	_refresh()
+
+
 func _on_auto_fill() -> void:
-	deck_ids = validator.make_starter_deck(card_db)
+	var suggested: Array = validator.make_starter_deck(card_db)
+	deck_ids.clear()
+	for id in suggested:
+		if deck_ids.size() >= DeckValidator.DECK_SIZE:
+			break
+		if unlocked_ids.is_empty() or unlocked_ids.has(str(id)):
+			deck_ids.append(id)
+	for id in card_db.keys():
+		if deck_ids.size() >= DeckValidator.DECK_SIZE:
+			break
+		if unlocked_ids.is_empty() or unlocked_ids.has(str(id)):
+			if deck_ids.count(str(id)) < DeckValidator.MAX_COPIES:
+				deck_ids.append(str(id))
+	lord_ids = validator.suggest_lords(card_db, deck_ids)
 	hint_label.text = "已生成推荐编队"
 	_refresh()
 
 
 func _on_clear() -> void:
 	deck_ids.clear()
+	lord_ids.clear()
 	hint_label.text = "已清空"
 	_refresh()
 
@@ -270,7 +311,8 @@ func _on_save() -> void:
 		return
 	var data: Dictionary = {
 		"name": name_line.text.strip_edges() if name_line.text.strip_edges() != "" else "编队%d" % (slot_index + 1),
-		"cards": deck_ids.duplicate()
+		"cards": deck_ids.duplicate(),
+		"lords": lord_ids.duplicate()
 	}
 	deck_saved.emit(data, slot_index)
 	queue_free()
